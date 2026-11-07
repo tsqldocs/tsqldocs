@@ -93,16 +93,14 @@ export function ToolsNavMenu() {
 
   return (
     <li className="list-none" onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
-        <DropdownMenu.Trigger
-          className={cn(triggerClass, active && 'text-fd-primary')}
-          onPointerDown={(e) => {
-            // Radix toggles open state unconditionally on pointerdown. If
-            // hover already opened the menu, a click on the trigger would
-            // otherwise immediately close it again — suppress only that case.
-            if (open) e.preventDefault();
-          }}
-        >
+      {/* modal (the default) sets document.body.style.pointerEvents = 'none'
+          while open, which includes this trigger — since it sits outside the
+          Content's own DOM branch, a stationary cursor over it gets a
+          spurious pointerleave the instant the menu opens, closes it via our
+          own timer, pointer-events get restored, re-enters, repeats forever.
+          Non-modal is also the correct choice for a nav menu regardless. */}
+      <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
+        <DropdownMenu.Trigger className={cn(triggerClass, active && 'text-fd-primary')}>
           Tools
           <ChevronDownIcon
             aria-hidden
