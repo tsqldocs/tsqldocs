@@ -88,13 +88,21 @@ export function ToolsNavMenu() {
   };
   const handlePointerLeave = () => {
     clearCloseTimer();
-    closeTimer.current = setTimeout(() => setOpen(false), 150);
+    closeTimer.current = setTimeout(() => setOpen(false), 300);
   };
 
   return (
     <li className="list-none" onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
       <DropdownMenu.Root open={open} onOpenChange={setOpen}>
-        <DropdownMenu.Trigger className={cn(triggerClass, active && 'text-fd-primary')}>
+        <DropdownMenu.Trigger
+          className={cn(triggerClass, active && 'text-fd-primary')}
+          onPointerDown={(e) => {
+            // Radix toggles open state unconditionally on pointerdown. If
+            // hover already opened the menu, a click on the trigger would
+            // otherwise immediately close it again — suppress only that case.
+            if (open) e.preventDefault();
+          }}
+        >
           Tools
           <ChevronDownIcon
             aria-hidden
@@ -104,8 +112,10 @@ export function ToolsNavMenu() {
         <DropdownMenu.Portal>
           <DropdownMenu.Content
             align="start"
-            sideOffset={10}
+            sideOffset={4}
             collisionPadding={16}
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={handlePointerLeave}
             className="z-40 w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-fd-border bg-fd-popover text-fd-popover-foreground shadow-2xl shadow-black/20"
           >
             <div className="grid grid-cols-1 gap-1 p-2 sm:grid-cols-2">
