@@ -3,6 +3,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useRef, useState } from 'react';
 import {
   ArrowUpDownIcon,
   ChevronDownIcon,
@@ -67,9 +68,32 @@ export function ToolsNavMenu() {
   const active =
     pathname.startsWith('/tools') || pathname.startsWith('/fix') || pathname.startsWith('/docs/playground');
 
+  // Radix's DropdownMenu is click-only by default; a top-nav "mega menu"
+  // is expected to open on hover too. Controlled `open` state driven by
+  // pointer enter/leave on the wrapper, with a short close delay so moving
+  // from the trigger down into the panel doesn't close it mid-transit.
+  // Click still works as normal via Radix's own trigger handling.
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const handlePointerEnter = () => {
+    clearCloseTimer();
+    setOpen(true);
+  };
+  const handlePointerLeave = () => {
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => setOpen(false), 150);
+  };
+
   return (
-    <li className="list-none">
-      <DropdownMenu.Root>
+    <li className="list-none" onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
+      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
         <DropdownMenu.Trigger className={cn(triggerClass, active && 'text-fd-primary')}>
           Tools
           <ChevronDownIcon
