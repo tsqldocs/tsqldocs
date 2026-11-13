@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { StethoscopeIcon } from 'lucide-react';
 import { QueryDoctor } from '@/components/query-doctor';
+import { ErrorPagesList } from '@/components/error-pages-list';
 import { errorSlug, getErrorPages } from '@/lib/error-source';
 
 export const metadata: Metadata = {
@@ -94,23 +95,13 @@ export default function QueryDoctorPage() {
             <p className="mt-1 text-sm text-fd-muted-foreground">
               Searched the exact wording? These break down one error each, across engines.
             </p>
-            <div className="mt-3 flex flex-col gap-2">
-              {errorPages.map((entry) => {
-                const slug = errorSlug(entry.info.path);
-                return (
-                  <Link
-                    key={slug}
-                    href={`/fix/${slug}`}
-                    className="group rounded-xl border border-fd-border bg-fd-card p-4 transition hover:border-fd-primary/40"
-                  >
-                    <p className="font-medium text-fd-foreground group-hover:text-fd-primary">
-                      {entry.title}
-                    </p>
-                    <p className="mt-1 text-sm text-fd-muted-foreground">{entry.description}</p>
-                  </Link>
-                );
-              })}
-            </div>
+            <ErrorPagesList
+              entries={errorPages.map((entry) => ({
+                slug: errorSlug(entry.info.path),
+                title: entry.title,
+                description: entry.description,
+              }))}
+            />
           </div>
         )}
       </section>
