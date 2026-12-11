@@ -1,0 +1,18 @@
+---
+title: "Exercise: INNER JOIN"
+description: Join customers to their orders and return the customer name alongside each order.
+---
+
+## Task
+
+Return the customer's `name`, the `order_id`, and the `amount` for every
+row in `orders`, joined to `customers` on `customer_id`.
+
+<Exercise
+  solution={`SELECT c.name, o.order_id, o.amount FROM customers c JOIN orders o ON o.customer_id = c.customer_id;`}
+  hint="JOIN ... ON matches rows where the join condition is true. One row per order, not per customer."
+/>
+
+<Related>
+- [INNER JOIN](/docs/joins/inner-join) — matching rows across two tables, and why unmatched rows on either side disappear.
+</Related>

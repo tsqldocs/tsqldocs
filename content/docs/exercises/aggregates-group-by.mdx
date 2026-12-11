@@ -1,0 +1,18 @@
+---
+title: "Exercise: aggregate per group"
+description: Count and sum orders per customer with GROUP BY.
+---
+
+## Task
+
+For each `customer_id` in `orders`, return the number of orders (as `orders`)
+and the total `amount` (as `total`).
+
+<Exercise
+  solution={`SELECT customer_id, COUNT(*) AS orders, SUM(amount) AS total FROM orders GROUP BY customer_id;`}
+  hint="GROUP BY collapses rows to one per customer_id. COUNT(*) counts rows in each group; SUM(amount) adds them up."
+/>
+
+<Related>
+- [GROUP BY](/docs/core/group-by) — grouping rows and the grain rule (every non-aggregated column must be grouped or aggregated).
+</Related>

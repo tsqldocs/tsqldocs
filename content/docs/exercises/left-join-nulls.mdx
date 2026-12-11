@@ -1,0 +1,22 @@
+---
+title: "Exercise: LEFT JOIN anti-join"
+description: Find customers with zero orders using a LEFT JOIN and an IS NULL check.
+---
+
+## Task
+
+Return the `name` of every customer in `customers` who has **no** rows in
+`orders` at all.
+
+<Exercise
+  solution={`SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id WHERE o.order_id IS NULL;`}
+  hint="A LEFT JOIN keeps every customer row even with no match, filling the orders side with NULL. Filter for that NULL afterward."
+/>
+
+An `INNER JOIN` here would silently drop every customer with no orders —
+there'd be nothing to see, and no error telling you rows went missing.
+
+<Related>
+- [LEFT JOIN](/docs/joins/left-join) — keeping unmatched rows from the left table, and the anti-join pattern this exercise is.
+- [NULL semantics](/docs/core/nulls) — why `= NULL` never matches and `IS NULL` is required.
+</Related>

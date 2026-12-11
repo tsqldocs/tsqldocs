@@ -1,0 +1,17 @@
+---
+title: "Exercise: filter rows"
+description: Write a WHERE clause that returns only US customers.
+---
+
+## Task
+
+Return the `name` of every customer in `customers` whose `country` is `'US'`.
+
+<Exercise
+  solution={`SELECT name FROM customers WHERE country = 'US';`}
+  hint="A WHERE clause filters rows before anything else happens. Compare country to the exact string 'US'."
+/>
+
+<Related>
+- [WHERE](/docs/core/where) — filtering rows, comparison operators, and the gotchas around NULL.
+</Related>

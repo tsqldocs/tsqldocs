@@ -1,0 +1,38 @@
+---
+title: Exercises
+description: Write the query, check your answer — graded against the same seeded SQLite database used throughout the playground.
+---
+
+Reference pages tell you what a clause does. Recipes show you a solved
+pattern. These ask you to write the query yourself, then tell you if you
+got it right — column values and (where it matters) row order, checked
+against a real reference query run live in your browser.
+
+Column **names** are never checked, only the values. If you alias a
+column differently than the reference solution, that's fine — the point
+is selecting the right data, not matching an exact label.
+
+## Fundamentals
+
+<Cards>
+  <Card title="Filter rows" description="WHERE — US customers only." href="/docs/exercises/select-where" />
+  <Card title="Aggregate per group" description="GROUP BY — orders and spend per customer." href="/docs/exercises/aggregates-group-by" />
+  <Card title="HAVING" description="Filter groups by a condition on the aggregate itself." href="/docs/exercises/having" />
+  <Card title="Filter by date range" description="A half-open range over a 'YYYY-MM-DD' text column." href="/docs/exercises/date-filtering" />
+</Cards>
+
+## Joins
+
+<Cards>
+  <Card title="INNER JOIN" description="Customer name next to each of their orders." href="/docs/exercises/inner-join" />
+  <Card title="LEFT JOIN anti-join" description="Customers with zero orders — the NULL-check pattern." href="/docs/exercises/left-join-nulls" />
+</Cards>
+
+## Further in
+
+<Cards>
+  <Card title="Subquery" description="Filter against an aggregate computed in a scalar subquery." href="/docs/exercises/subquery" />
+  <Card title="ROW_NUMBER() per group" description="Rank employees by salary within department — this one checks row order." href="/docs/exercises/window-row-number" />
+</Cards>
+
+<TryPlayground>The full playground has the same tables, with no task attached — good for just poking around first.</TryPlayground>

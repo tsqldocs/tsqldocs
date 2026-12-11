@@ -1,0 +1,26 @@
+---
+title: "Exercise: ROW_NUMBER() per group"
+description: Rank employees by salary within each department using ROW_NUMBER().
+---
+
+## Task
+
+For every row in `employees`, return `name`, `department_id`, `salary`, and
+a rank column named `rn` using `ROW_NUMBER()` — restarting at 1 within
+each `department_id`, highest salary first, breaking ties alphabetically
+by `name`. Order the final result by `department_id`, then `rn`.
+
+**This exercise checks row order** — `ROW_NUMBER()` is specifically about
+position, so getting the right rows in the wrong order doesn't count here
+the way it would on most other exercises.
+
+<Exercise
+  solution={`SELECT name, department_id, salary, ROW_NUMBER() OVER (PARTITION BY department_id ORDER BY salary DESC, name) AS rn FROM employees ORDER BY department_id, rn;`}
+  hint="PARTITION BY restarts the numbering per group; ORDER BY inside OVER(...) decides the numbering within each group. A separate, final ORDER BY controls what order the rows come back in."
+  orderMatters={true}
+/>
+
+<Related>
+- [ROW_NUMBER()](/docs/functions/row_number) — this function in depth.
+- [RANK()](/docs/functions/rank) and [DENSE_RANK()](/docs/functions/dense_rank) — the alternatives, and how each handles ties differently.
+</Related>

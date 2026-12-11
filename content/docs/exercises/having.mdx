@@ -1,0 +1,22 @@
+---
+title: "Exercise: HAVING"
+description: Filter grouped rows by a condition on the aggregate itself, after GROUP BY.
+---
+
+## Task
+
+Return the `customer_id` and order count (as `orders`) for every customer
+who placed **more than one** order.
+
+<Exercise
+  solution={`SELECT customer_id, COUNT(*) AS orders FROM orders GROUP BY customer_id HAVING COUNT(*) > 1;`}
+  hint="WHERE filters rows before grouping; HAVING filters groups after aggregation. COUNT(*) only exists once the grouping has happened, so the filter on it has to go in HAVING."
+/>
+
+Writing `WHERE COUNT(*) > 1` instead fails outright — `WHERE` runs before
+`GROUP BY` produces any aggregate to filter on.
+
+<Related>
+- [HAVING](/docs/core/having) — why this exists as a separate clause from WHERE, and the order clauses actually execute in.
+- [GROUP BY](/docs/core/group-by) — the grouping this filters the result of.
+</Related>

@@ -1,0 +1,18 @@
+---
+title: "Exercise: filter against a subquery"
+description: Return orders with an amount above the average order amount, computed in a subquery.
+---
+
+## Task
+
+Return the `order_id` and `amount` of every order whose `amount` is
+greater than the **average** `amount` across all orders.
+
+<Exercise
+  solution={`SELECT order_id, amount FROM orders WHERE amount > (SELECT AVG(amount) FROM orders);`}
+  hint="A scalar subquery in a WHERE clause runs once and returns a single value — here, AVG(amount) over the whole table."
+/>
+
+<Related>
+- [Subqueries](/docs/core/subqueries) — scalar subqueries, correlated subqueries, and where each is legal.
+</Related>

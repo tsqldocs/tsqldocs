@@ -1,0 +1,24 @@
+---
+title: "Exercise: filter by date range"
+description: Return orders placed within a specific calendar month.
+---
+
+## Task
+
+Return the `order_id` and `order_date` of every order placed in
+**February 2026** (`order_date` is stored as `'YYYY-MM-DD'` text).
+
+<Exercise
+  solution={`SELECT order_id, order_date FROM orders WHERE order_date >= '2026-02-01' AND order_date < '2026-03-01';`}
+  hint="order_date is a 'YYYY-MM-DD' string — that format sorts and compares correctly as text, so >= and < work directly without any date function."
+/>
+
+A half-open range (`>= start AND < nextMonthStart`) is the safe pattern —
+it includes every moment of February without needing to know February's
+exact last day, and without the common off-by-one mistake of using
+`<= '2026-02-28'` that silently breaks the one year this century February
+has 29 days.
+
+<Related>
+- [Date and time functions](/docs/functions/dates) — formatting, extracting, and comparing dates across engines.
+</Related>

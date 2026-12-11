@@ -1,0 +1,14 @@
+{
+  "title": "Exercises",
+  "pages": [
+    "index",
+    "select-where",
+    "aggregates-group-by",
+    "inner-join",
+    "left-join-nulls",
+    "subquery",
+    "having",
+    "window-row-number",
+    "date-filtering"
+  ]
+}

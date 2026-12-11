@@ -4,6 +4,7 @@ import { SqlRunner } from './sql-runner';
 import CodeBlock from './code-block';
 import { Parameters, Param, Related, TryPlayground, HitThisError } from './doc-widgets';
 import { QueryDoctor } from './query-doctor';
+import { Exercise } from './exercise';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -11,6 +12,7 @@ export function getMDXComponents(components?: MDXComponents) {
     pre: CodeBlock,
     SqlRunner,
     QueryDoctor,
+    Exercise,
     Parameters,
     Param,
     Related,
