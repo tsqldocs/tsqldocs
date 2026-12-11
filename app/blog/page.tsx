@@ -11,6 +11,10 @@ export const metadata: Metadata = {
 
 export default function BlogIndexPage() {
   const posts = getBlogPosts();
+  const sinceYear =
+    posts.length > 0
+      ? new Date(`${posts[posts.length - 1].date}T00:00:00`).getFullYear()
+      : undefined;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -32,6 +36,17 @@ export default function BlogIndexPage() {
             Longer writing that pulls the reference material together into one
             narrative, with the specifics linked back to the docs.
           </p>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-fd-muted-foreground">
+            <span>
+              <strong className="font-semibold text-fd-foreground">{posts.length}</strong>{' '}
+              {posts.length === 1 ? 'post' : 'posts'}
+            </span>
+            {sinceYear && (
+              <span>
+                Since <strong className="font-semibold text-fd-foreground">{sinceYear}</strong>
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-4">
