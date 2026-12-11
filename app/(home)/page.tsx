@@ -5,6 +5,7 @@ import {
   ArrowUpDownIcon,
   BookOpenIcon,
   GaugeIcon,
+  GraduationCapIcon,
   ListIcon,
   MapIcon,
   PencilRulerIcon,
@@ -53,6 +54,12 @@ const sections = [
     title: 'Playground',
     text: 'A full SQL editor running real SQLite in your browser, against a seeded database. No signup.',
     href: '/docs/playground',
+  },
+  {
+    icon: GraduationCapIcon,
+    title: 'Exercises',
+    text: "Write the query, check your answer — graded against a real reference query, column values and (where it matters) row order.",
+    href: '/docs/exercises',
   },
   {
     icon: StethoscopeIcon,
