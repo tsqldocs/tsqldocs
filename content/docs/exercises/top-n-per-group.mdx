@@ -1,0 +1,29 @@
+---
+title: "Exercise: top-N per group"
+description: Find each customer's single largest order using ROW_NUMBER() and a filter.
+---
+
+## Task
+
+Return each customer's **single highest-amount** order — `customer_id`,
+`order_id`, and `amount` — one row per customer.
+
+<Exercise
+  solution={`SELECT customer_id, order_id, amount
+FROM (
+  SELECT customer_id, order_id, amount, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY amount DESC) AS rn
+  FROM orders
+) ranked
+WHERE rn = 1;`}
+  hint="ROW_NUMBER() can't be filtered on directly in the same SELECT that defines it — WHERE runs before window functions are evaluated. Compute it in a subquery (or CTE), then filter rn = 1 in the outer query."
+/>
+
+`GROUP BY customer_id` with `MAX(amount)` gets you the highest *amount*
+per customer, but not which `order_id` it belongs to without a second
+join back to `orders` — ranking with `ROW_NUMBER()` and filtering to
+`rn = 1` gets the whole row in one pass.
+
+<Related>
+- [Top N per group](/docs/recipes/top-n-per-group) — this exact pattern, the single most-asked SQL interview question.
+- [ROW_NUMBER()](/docs/functions/row_number) — the function this depends on.
+</Related>

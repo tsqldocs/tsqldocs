@@ -1,0 +1,25 @@
+---
+title: "Exercise: UNION"
+description: Combine two different result sets into one deduplicated list.
+---
+
+## Task
+
+Return the `name` of every customer who is either based in `'CA'`, **or**
+has placed 3 or more orders (combine both lists into one, with no
+duplicates).
+
+<Exercise
+  solution={`SELECT name FROM customers WHERE country = 'CA'
+UNION
+SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.customer_id GROUP BY c.customer_id HAVING COUNT(*) >= 3;`}
+  hint="UNION stacks two SELECTs with the same column shape and removes duplicate rows automatically. Write each condition as its own complete query first, then UNION them."
+/>
+
+`UNION` deduplicates; `UNION ALL` doesn't. If the same customer qualified
+under *both* conditions here, `UNION` would still only return them once —
+worth trying `UNION ALL` instead to see the difference directly.
+
+<Related>
+- [Set operations](/docs/core/set-operations) — UNION, UNION ALL, INTERSECT, and EXCEPT across engines.
+</Related>

@@ -1,0 +1,30 @@
+---
+title: "Exercise: running total"
+description: Accumulate a window aggregate over ordered rows without collapsing them.
+---
+
+## Task
+
+Return every `month` and `revenue` from `monthly_revenue`, plus a
+`running_total` column — the cumulative sum of `revenue` up through that
+month — ordered by `month`.
+
+**This exercise checks row order** — a running total is specifically
+about accumulating in sequence, so the rows need to come back in the
+right order, not just contain the right values.
+
+<Exercise
+  solution={`SELECT month, revenue, SUM(revenue) OVER (ORDER BY month) AS running_total FROM monthly_revenue ORDER BY month;`}
+  hint="SUM() OVER (ORDER BY ...) with no PARTITION BY and no explicit frame defaults to 'every row from the start up through the current one' — exactly a running total, one row per input row, nothing collapsed."
+  orderMatters={true}
+/>
+
+A plain `GROUP BY` can't do this at all — it collapses rows down to one
+per group, but a running total needs to keep every individual row while
+still referencing the rows before it. That's precisely the gap window
+functions fill.
+
+<Related>
+- [Running totals & moving averages](/docs/recipes/running-totals) — this pattern plus moving averages and percent-of-total.
+- [Window frames](/docs/windows/frames) — exactly what "every row up through the current one" means, and how to widen or narrow it.
+</Related>

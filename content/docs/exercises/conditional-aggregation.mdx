@@ -1,0 +1,27 @@
+---
+title: "Exercise: conditional aggregation"
+description: Turn order statuses into separate columns with CASE inside an aggregate.
+---
+
+## Task
+
+For each `customer_id` in `orders`, return a `paid_count` column (how
+many of their orders have `status = 'paid'`) and a `refunded_count`
+column (how many have `status = 'refunded'`).
+
+<Exercise
+  solution={`SELECT customer_id,
+  SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
+  SUM(CASE WHEN status = 'refunded' THEN 1 ELSE 0 END) AS refunded_count
+FROM orders GROUP BY customer_id;`}
+  hint="CASE WHEN ... THEN 1 ELSE 0 END turns a condition into a 0/1 flag per row; SUM() of that flag, inside a GROUP BY, counts how many rows in each group matched."
+/>
+
+This is the standard portable way to turn row *values* into result
+*columns* — one `CASE`-driven aggregate per output column, no engine-
+specific `PIVOT` syntax required.
+
+<Related>
+- [Pivot without PIVOT](/docs/recipes/pivot) — this exact pattern, generalized, plus why hand-written `CASE`/`SUM` beats SQL Server's own `PIVOT` operator for anything beyond a fixed, known set of columns.
+- [CASE](/docs/core/case) — the expression this whole pattern is built on.
+</Related>

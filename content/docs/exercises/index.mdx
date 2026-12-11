@@ -33,6 +33,19 @@ is selecting the right data, not matching an exact label.
 <Cards>
   <Card title="Subquery" description="Filter against an aggregate computed in a scalar subquery." href="/docs/exercises/subquery" />
   <Card title="ROW_NUMBER() per group" description="Rank employees by salary within department — this one checks row order." href="/docs/exercises/window-row-number" />
+  <Card title="CTE" description="Rewrite a derived-table calculation as a WITH clause." href="/docs/exercises/cte" />
+  <Card title="Self-join" description="Join employees to employees — compare rows within the same department." href="/docs/exercises/self-join" />
+  <Card title="EXISTS" description="A correlated subquery that only checks presence, not a value." href="/docs/exercises/exists" />
+  <Card title="Correlated subquery" description="A subquery that re-runs once per outer row, referencing it directly." href="/docs/exercises/correlated-subquery" />
+</Cards>
+
+## Combining and reshaping
+
+<Cards>
+  <Card title="UNION" description="Combine two different result sets into one deduplicated list." href="/docs/exercises/union" />
+  <Card title="Conditional aggregation" description="Turn order statuses into separate columns with CASE inside SUM()." href="/docs/exercises/conditional-aggregation" />
+  <Card title="Running total" description="Accumulate a window aggregate over ordered rows — this one checks row order." href="/docs/exercises/running-total" />
+  <Card title="Top-N per group" description="Each customer's single largest order, via ROW_NUMBER() and a filter." href="/docs/exercises/top-n-per-group" />
 </Cards>
 
 <TryPlayground>The full playground has the same tables, with no task attached — good for just poking around first.</TryPlayground>

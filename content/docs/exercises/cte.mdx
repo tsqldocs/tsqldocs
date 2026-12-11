@@ -1,0 +1,28 @@
+---
+title: "Exercise: CTE"
+description: Rewrite a derived-table calculation as a WITH clause.
+---
+
+## Task
+
+Using a CTE (`WITH ... AS (...)`), compute each customer's total `amount`
+spent across `orders`, then return the `customer_id` and `total` for every
+customer whose total is greater than `300`.
+
+<Exercise
+  solution={`WITH customer_totals AS (
+  SELECT customer_id, SUM(amount) AS total FROM orders GROUP BY customer_id
+)
+SELECT customer_id, total FROM customer_totals WHERE total > 300;`}
+  hint="Define the aggregate once in the WITH clause, then filter the CTE's output in the outer SELECT — you can't put the total > 300 condition inside the CTE's own GROUP BY query without HAVING, but out here it's a plain WHERE."
+/>
+
+A CTE isn't doing anything a subquery in the `FROM` clause couldn't also
+do here — the advantage is almost entirely readability: the aggregate
+gets a name (`customer_totals`) and sits above the query that uses it,
+instead of nested inline.
+
+<Related>
+- [CTE](/docs/core/cte) — WITH clause syntax, and where it differs from a plain subquery or a temp table.
+- [CTE vs temp table vs table variable](/blog/cte-vs-temp-table-vs-table-variable) — when the difference actually matters.
+</Related>

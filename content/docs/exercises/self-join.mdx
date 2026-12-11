@@ -1,0 +1,25 @@
+---
+title: "Exercise: self-join"
+description: Join a table to itself to compare rows within the same department.
+---
+
+## Task
+
+For every pair of employees in the **same** `department_id` where one
+earns more than the other, return the higher earner's name as
+`higher_paid` and the lower earner's name as `lower_paid`.
+
+<Exercise
+  solution={`SELECT e1.name AS higher_paid, e2.name AS lower_paid
+FROM employees e1
+JOIN employees e2 ON e1.department_id = e2.department_id AND e1.salary > e2.salary;`}
+  hint="Nothing stops a table from being joined to itself — give it two different aliases and treat them as two independent tables that happen to share the same underlying data."
+/>
+
+Two employees with equal salaries in the same department produce no row
+for that pair in either direction — `e1.salary > e2.salary` is strict,
+not `>=`, so a tie contributes nothing.
+
+<Related>
+- [INNER JOIN](/docs/joins/inner-join) — the join mechanics this applies to itself instead of to a second table.
+</Related>

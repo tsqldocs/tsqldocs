@@ -9,6 +9,14 @@
     "subquery",
     "having",
     "window-row-number",
-    "date-filtering"
+    "date-filtering",
+    "cte",
+    "self-join",
+    "union",
+    "exists",
+    "conditional-aggregation",
+    "running-total",
+    "top-n-per-group",
+    "correlated-subquery"
   ]
 }

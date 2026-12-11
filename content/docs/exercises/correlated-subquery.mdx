@@ -1,0 +1,29 @@
+---
+title: "Exercise: correlated subquery"
+description: Run a subquery once per outer row, referencing a column from the row it's running for.
+---
+
+## Task
+
+Return every customer's `customer_id`, `name`, and a `last_order` column
+— the most recent `order_date` from their orders (`NULL` for a customer
+with none).
+
+<Exercise
+  solution={`SELECT c.customer_id, c.name,
+  (SELECT MAX(o.order_date) FROM orders o WHERE o.customer_id = c.customer_id) AS last_order
+FROM customers c;`}
+  hint="The subquery references c.customer_id — a column from the OUTER query. That reference is what makes it correlated: it has to re-run once per row of customers, not once total."
+/>
+
+An ordinary (uncorrelated) subquery runs exactly once, independent of
+anything outside it. This one can't — `c.customer_id` only has a value
+in the context of a specific outer row, so the database conceptually
+re-evaluates it per row of `customers`, which is why a correlated
+subquery that isn't properly indexed can get expensive on a large table
+in a way a plain `JOIN` usually doesn't.
+
+<Related>
+- [Subqueries](/docs/core/subqueries) — scalar and correlated subqueries, and where each is legal.
+- [EXISTS / IN](/docs/core/exists-in) — the other common shape a correlated subquery takes, for presence rather than a value.
+</Related>

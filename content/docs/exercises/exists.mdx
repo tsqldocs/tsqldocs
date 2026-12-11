@@ -1,0 +1,25 @@
+---
+title: "Exercise: EXISTS"
+description: Test for the presence of at least one matching row with a correlated EXISTS subquery.
+---
+
+## Task
+
+Return the `name` of every customer who has **at least one** order with
+`status = 'refunded'`.
+
+<Exercise
+  solution={`SELECT name FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.status = 'refunded');`}
+  hint="EXISTS doesn't care what columns the subquery selects — only whether it returns any row at all. SELECT 1 is a common convention for that reason."
+/>
+
+This reads cleanly as "a customer qualifies if a matching refunded order
+*exists*" — the alternative, a `JOIN` filtered to `status = 'refunded'`,
+would work too, but risks returning the same customer more than once if
+they have multiple refunded orders. `EXISTS` only ever contributes
+presence, never a row count.
+
+<Related>
+- [EXISTS / IN](/docs/core/exists-in) — EXISTS vs IN vs a JOIN for presence checks, and when each is the right call.
+- [Subqueries](/docs/core/subqueries) — correlated subqueries more generally, the category EXISTS belongs to.
+</Related>
