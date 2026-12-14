@@ -10,6 +10,7 @@
     "sum",
     "avg",
     "min-max",
+    "string_agg",
     "---Scalar---",
     "coalesce",
     "---Text---",

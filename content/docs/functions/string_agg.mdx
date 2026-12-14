@@ -1,0 +1,91 @@
+---
+title: STRING_AGG
+description: Concatenate the values in a group into one delimited string — the modern, portable replacement for FOR XML PATH string concatenation tricks.
+---
+
+## Syntax
+
+```sql
+STRING_AGG(expression, separator) [WITHIN GROUP (ORDER BY sort_expression [ASC | DESC])]
+```
+
+<AnnotatedCode code={`SELECT category_id,
+  STRING_AGG(product_name, ', '){{1}}
+    WITHIN GROUP (ORDER BY product_name){{2}}
+  AS products
+FROM product_sales
+GROUP BY category_id;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `STRING_AGG(product_name, ', ')` — the two required arguments: the
+    expression to concatenate, and the separator placed between each value.
+    `NULL` values are skipped automatically, not turned into the literal text
+    `"NULL"`.
+  </Annotation>
+  <Annotation n={2}>
+    `WITHIN GROUP (ORDER BY product_name)` — **T-SQL-only**, not standard SQL.
+    Without it, the order values get concatenated in is unspecified and can
+    vary between runs. This clause is the only way to control it, and the
+    reason this clause exists at all — a plain aggregate like `SUM` doesn't
+    care about row order, but a *string* of concatenated values visibly does.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`STRING_AGG` is a genuine aggregate function — one output row per group,
+like `COUNT` or `SUM` — except what it produces is a delimited string instead
+of a number. It replaced a long-standing, uglier workaround
+(`FOR XML PATH('')` string concatenation, still common in code written before
+SQL Server 2017) for the same job.
+
+<SqlRunner query={`SELECT category_id, STRING_AGG(product_name, ', ') AS products
+FROM product_sales
+GROUP BY category_id;`} />
+
+## Can't demonstrate WITHIN GROUP in the playground
+
+SQLite's own `STRING_AGG` (and its older `group_concat` alias) takes the same
+two arguments as the basic form above, but has no `WITHIN GROUP` clause at
+all — there's no built-in way to control concatenation order from inside the
+aggregate itself on SQLite. Reproduce the ordered version above against a
+real SQL Server instance, or — on SQLite specifically — pre-sort the rows in
+a subquery before aggregating, since that's the only lever SQLite gives you
+for this:
+
+<SqlRunner query={`SELECT category_id, STRING_AGG(product_name, ', ') AS products
+FROM (SELECT * FROM product_sales ORDER BY category_id, product_name) sorted
+GROUP BY category_id;`} />
+
+That workaround happens to produce the same output here, but it's relying on
+SQLite's own undocumented aggregation-order behavior, not a guarantee — don't
+carry that pattern into production code on any engine. On SQL Server,
+`WITHIN GROUP` is the only supported way to control the order.
+
+## NULLs and empty groups
+
+A `NULL` value in the aggregated column is silently skipped (dropped
+entirely, not rendered as empty text or the literal word `"NULL"`), with no
+leftover separator where it would have gone:
+
+<SqlRunner query={`SELECT STRING_AGG(name, ', ') AS result
+FROM (SELECT 'a' AS name UNION ALL SELECT NULL UNION ALL SELECT 'b') mixed;`} />
+
+But if **every** value in the group is `NULL` — or the group has no rows at
+all — the result is `NULL`, not an empty string, the same way `SUM` or `MAX`
+return `NULL` rather than `0` over an all-NULL or empty input:
+
+<SqlRunner query={`SELECT STRING_AGG(name, ', ') AS result
+FROM (SELECT NULL AS name UNION ALL SELECT NULL) all_null;`} />
+
+Wrap the expression in `ISNULL`/`COALESCE` if an empty string (or any other
+placeholder) is what you actually want instead of `NULL` in that case:
+`STRING_AGG(ISNULL(name, ''), ', ')`.
+
+<Related>
+- [Pivot without PIVOT](/docs/recipes/pivot) — a different way to reshape grouped rows, into columns instead of one string.
+- [GROUP BY](/docs/core/group-by) — the grouping mechanic every aggregate function, including this one, depends on.
+</Related>
+
+<TryPlayground>Try an empty separator (`''`) instead of `', '` above, or aggregate `order_id` instead of `product_name` to see it coerce numbers to text automatically.</TryPlayground>
