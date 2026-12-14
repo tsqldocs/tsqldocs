@@ -5,6 +5,7 @@ import CodeBlock from './code-block';
 import { Parameters, Param, Related, TryPlayground, HitThisError } from './doc-widgets';
 import { QueryDoctor } from './query-doctor';
 import { Exercise } from './exercise';
+import { AnnotatedCode, Badge, AnnotationList, Annotation } from './annotated-example';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
@@ -18,6 +19,10 @@ export function getMDXComponents(components?: MDXComponents) {
     Related,
     TryPlayground,
     HitThisError,
+    AnnotatedCode,
+    Badge,
+    AnnotationList,
+    Annotation,
     ...components,
   } satisfies MDXComponents;
 }

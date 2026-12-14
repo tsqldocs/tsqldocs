@@ -12,6 +12,34 @@ ROW_NUMBER() OVER (
 )
 ```
 
+Same syntax, applied to a real query — each part below is doing a specific,
+separate job:
+
+<AnnotatedCode>{`SELECT customer_id, order_date, order_id,
+  ROW_NUMBER() OVER (`}<Badge n={1} color="blue" />{`
+    PARTITION BY customer_id`}<Badge n={2} color="purple" />{`
+    ORDER BY order_date DESC, order_id DESC`}<Badge n={3} color="orange" />{`
+  ) AS row_num
+FROM orders;`}</AnnotatedCode>
+
+<AnnotationList>
+  <Annotation n={1} color="blue">
+    `OVER (...)` — required on every window function. This is what makes it
+    operate per-partition instead of collapsing the whole result into one row
+    the way a plain `GROUP BY` aggregate would.
+  </Annotation>
+  <Annotation n={2} color="purple">
+    `PARTITION BY customer_id` — restart the count at 1 for every customer.
+    Leave this out and numbering runs straight through the entire result set
+    with no restarts.
+  </Annotation>
+  <Annotation n={3} color="orange">
+    `ORDER BY order_date DESC, order_id DESC` — decides which row becomes `1`
+    within each partition. `order_id` is a tiebreaker: without it, two orders
+    placed on the same `order_date` would have no defined winner for `1`.
+  </Annotation>
+</AnnotationList>
+
 <Parameters>
   <Param name="PARTITION BY" type="expression, …">
     Optional. Restarts numbering per group. Without it, the whole result set is one partition.
