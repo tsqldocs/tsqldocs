@@ -1,0 +1,50 @@
+---
+title: CHARINDEX
+description: Find the 1-based position of a substring inside a string, with an optional start position to search from — returns 0, not an error, when nothing matches.
+---
+
+## Syntax
+
+```sql
+CHARINDEX(substring, string [, start_location])
+```
+
+<AnnotatedCode code={`SELECT CHARINDEX('@', 'name@example.com'){{1}};
+SELECT CHARINDEX('a', 'banana', 3){{2}};`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `CHARINDEX('@', 'name@example.com')` — the basic two-argument form:
+    find `substring` inside `string`, return its position. `@` is at
+    position `5` (T-SQL strings are **1-indexed**, not 0-indexed).
+  </Annotation>
+  <Annotation n={2}>
+    `CHARINDEX('a', 'banana', 3)` — the optional third argument tells it
+    where to *start* searching from. `'banana'` has an `'a'` at position
+    `2`, but starting the search at position `3` skips that one and finds
+    the *next* `'a'`, at position `4`.
+  </Annotation>
+</AnnotationList>
+
+## Runs natively here — no workaround needed
+
+SQLite implements `CHARINDEX` itself, with the identical signature and the
+same 1-based, "0 means not found" behavior as T-SQL:
+
+<SqlRunner query={`SELECT CHARINDEX('@', 'name@example.com') AS at_position;`} />
+
+## Not found is 0, not NULL and not an error
+
+A substring that doesn't appear at all returns `0` — plain, ordinary data,
+not a sentinel that needs special-casing the way a thrown error would:
+
+<SqlRunner query={`SELECT CHARINDEX('x', 'abc') AS result;`} />
+
+That `0` is exactly why `CHARINDEX(...) > 0` is the standard way to test
+"does this string contain that substring" — `LIKE '%x%'` works too, but
+`CHARINDEX` is usually clearer when you also want the actual position, not
+just a yes/no.
+
+<Related>
+- [String functions](/docs/functions/strings) — concatenation, trimming, substrings, and the other common string operations, as a group.
+</Related>

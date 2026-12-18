@@ -1,0 +1,61 @@
+---
+title: EOMONTH
+description: Return the last day of the month for a given date — the direct fix for the month-end logic that used to need a DATEADD/DATEDIFF combination.
+---
+
+## Syntax
+
+```sql
+EOMONTH(start_date [, month_to_add])
+```
+
+<AnnotatedCode code={`SELECT order_id, order_date,
+  EOMONTH(order_date{{1}}, 1{{2}}) AS end_of_next_month
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `order_date` — the reference date. `EOMONTH` finds the last day of
+    *this* date's month before any shifting from the second argument
+    happens.
+  </Annotation>
+  <Annotation n={2}>
+    `1` — optional. Shifts the target month forward (or, negative,
+    backward) before finding its last day — `EOMONTH(order_date, 1)` is
+    "the end of *next* month," `EOMONTH(order_date, -1)` is "the end of
+    *last* month." Omit it entirely for the end of the current month.
+  </Annotation>
+</AnnotationList>
+
+## What it replaces
+
+Before `EOMONTH` existed (SQL Server 2012), getting the last day of a
+month meant a `DATEADD`/`DATEDIFF` combination most people had to look up
+every time rather than remember:
+`DATEADD(month, DATEDIFF(month, 0, @date) + 1, -1)`. `EOMONTH` is that
+entire idiom collapsed into one readable call — and it already handles
+the exact clamping question [`DATEADD`'s month-end overflow
+section](/docs/functions/dateadd#month-end-overflow-the-two-engines-disagree)
+covers: whatever the current month's actual last day is (28, 29, 30, or
+31), `EOMONTH` finds it correctly without you having to special-case
+February.
+
+## Can't call the function by its real name in the playground
+
+SQLite has no function named `EOMONTH`. Its own date modifiers can express
+the same "jump to the start of the target month, then step back one day"
+idea, chained together in a single `date()` call:
+
+<SqlRunner query={`SELECT order_id, order_date,
+  date(order_date, 'start of month', '+1 month', '-1 day') AS end_of_this_month
+FROM orders;`} />
+
+`'start of month'` normalizes to the 1st, `'+1 month'` advances to the 1st
+of the *next* month, and `'-1 day'` steps back onto the last day of the
+*original* month — landing correctly on the 28th/29th/30th/31st without
+needing to know which one applies, the same guarantee `EOMONTH` makes.
+
+<Related>
+- [DATEADD](/docs/functions/dateadd) — the month-end overflow (clamping) behavior this function was built to make easy, instead of a DATEADD/DATEDIFF combination.
+- [DATEDIFF](/docs/functions/datediff) — the other half of that old idiom, and the boundary-crossing semantics `EOMONTH` quietly sidesteps.
+</Related>
