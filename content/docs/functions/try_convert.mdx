@@ -1,0 +1,71 @@
+---
+title: TRY_CONVERT
+description: Convert a value to a target type, getting NULL instead of an error when the conversion fails — the safety-net counterpart to CONVERT.
+---
+
+## Syntax
+
+```sql
+TRY_CONVERT(data_type [(length)], expression [, style])
+```
+
+<AnnotatedCode code={`SELECT order_id, amount,
+  TRY_CONVERT(INT{{1}}, amount{{2}}) AS amount_int
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `INT` — the target `data_type`. Some types take a length —
+    `TRY_CONVERT(VARCHAR(10), ...)` — most don't.
+  </Annotation>
+  <Annotation n={2}>
+    `amount` — the `expression` being converted. This can be a column,
+    a literal, or any expression that produces a value of a convertible
+    type.
+  </Annotation>
+</AnnotationList>
+
+An optional third argument, `style`, controls the exact output format for
+date and numeric conversions — the same style codes
+[`CONVERT`](https://learn.microsoft.com/sql/t-sql/functions/cast-and-convert-transact-sql) uses,
+e.g. `TRY_CONVERT(VARCHAR, order_date, 23)` for an ISO `yyyy-mm-dd` string.
+
+## What it does, and the one thing it doesn't protect against
+
+`TRY_CONVERT` behaves exactly like `CONVERT`, except a conversion that
+*fails because the value doesn't fit the target type* returns `NULL`
+instead of raising an error — the standard way to clean untrusted data
+without wrapping every conversion in `TRY`/`CATCH`.
+
+It is **not** a blanket guarantee against every conversion error. A
+conversion between two types that are *categorically* incompatible —
+not "this particular value doesn't fit," but "nothing of this source type
+can ever become this target type" — still raises an error even through
+`TRY_CONVERT`. Microsoft's own documented example is
+`TRY_CONVERT(XML, 4)`, converting an integer to `XML`: there's no value of
+type `int` that could ever be valid `XML`, so that's a hard error regardless
+of `TRY_CONVERT`, not a `NULL`. The function only swallows "this specific
+value failed," never "this conversion path doesn't exist."
+
+## Can't demonstrate the failure case in the playground
+
+This is the rare case where the honest answer is that SQLite can't show
+*either side* of this story — not the success case, and not the point of
+`TRY_CONVERT` existing at all — because SQLite's own `CAST` never raises a
+conversion error in the first place:
+
+<SqlRunner query={`SELECT CAST('abc' AS INTEGER) AS result;`} />
+
+That returns `0`, silently — [as covered in more depth
+here](/fix/cast-conversion-failure) — not an error, and not even `NULL`.
+`TRY_CONVERT` exists specifically to turn a *would-be error* into a `NULL`;
+on an engine where the plain conversion was never going to error to begin
+with, there's nothing for the "TRY" part of the name to protect against.
+Reproduce the real behavior — a failed conversion returning `NULL`, and a
+categorically-invalid one still raising an error — against a real SQL
+Server instance.
+
+<Related>
+- [CAST/CONVERT failure — invalid value for type](/fix/cast-conversion-failure) — what happens on engines (including SQL Server's own plain `CONVERT`) that do raise an error here, and why SQLite's silent coercion is the exception, not the rule.
+- [Data type precedence checker](/tools/type-precedence) — which type wins when two different ones meet without an explicit conversion at all.
+</Related>

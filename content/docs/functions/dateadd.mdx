@@ -1,0 +1,101 @@
+---
+title: DATEADD
+description: Add (or subtract) a number of date/time units to a date — the standard way to compute a due date, an expiry, or a relative window in T-SQL.
+---
+
+## Syntax
+
+```sql
+DATEADD(datepart, number, date)
+```
+
+<AnnotatedCode code={`SELECT order_id, order_date,
+  DATEADD(day{{1}}, 7{{2}}, order_date{{3}}) AS due_date
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `day` — the **datepart**: which unit `number` is measured in. Common
+    ones are `year`/`yy`, `month`/`mm`, `day`/`dd`, `week`/`wk`, `hour`/`hh`,
+    `minute`/`mi`, `second`/`ss` — the short and long forms are
+    interchangeable and return identical results, this is purely a style
+    choice. Unlike every other argument here, `datepart` isn't a string or a
+    column — it's a bare keyword, and can't come from a variable or a
+    column value.
+  </Annotation>
+  <Annotation n={2}>
+    `7` — how many `datepart` units to add. A negative number subtracts
+    instead: `DATEADD(day, -7, order_date)` goes 7 days *earlier*, there's
+    no separate `DATESUBTRACT` function.
+  </Annotation>
+  <Annotation n={3}>
+    `order_date` — the starting point. Any expression that evaluates to a
+    date/time type, not just a column reference — `DATEADD(day, 1,
+    GETDATE())` is just as valid.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`DATEADD` returns a new date/time value shifted by a specific number of
+units from the one you gave it — the standard way to compute "7 days from
+now," "3 months before this invoice," or "this timestamp plus 90 minutes,"
+without hand-rolling date arithmetic.
+
+## Can't demonstrate the exact syntax in the playground
+
+SQLite has no function literally named `DATEADD` — the portable equivalent
+here is `date(value, modifier)`, which takes a plain-English modifier string
+instead of a separate datepart/number pair:
+
+<SqlRunner query={`SELECT order_id, order_date, date(order_date, '+7 days') AS due_date
+FROM orders
+LIMIT 3;`} />
+
+Negative shifts work the same way T-SQL's negative `number` argument
+does — flip the sign, go backward instead of forward:
+
+<SqlRunner query={`SELECT order_id, order_date, date(order_date, '-7 days') AS week_before
+FROM orders
+LIMIT 3;`} />
+
+The underlying idea (shift a date by N units) is identical; only the
+calling convention differs — T-SQL separates the unit and the count into
+two arguments, SQLite folds them into one modifier string.
+
+## Month-end overflow: the two engines disagree
+
+This is worth knowing before it surprises you in production. Adding a month
+to a date near month-end can land on a day that doesn't exist in the target
+month — January 31st plus one month has no "February 31st" to be. T-SQL's
+`DATEADD` and SQLite's `date()` resolve that collision in **opposite ways**:
+
+- **T-SQL clamps** to the target month's actual last day:
+  `DATEADD(month, 1, '2026-01-31')` returns `2026-02-28`.
+- **SQLite overflows forward** instead of clamping:
+
+<SqlRunner query={`SELECT date('2026-01-31', '+1 month') AS result;`} />
+
+That's `2026-03-03`, not `2026-02-28` — SQLite effectively added 31 days'
+worth of calendar movement rather than landing on "next month, same day,
+clamped." If you're prototyping month-rollover logic against this
+playground, verify it again against real SQL Server before trusting it —
+this is exactly the kind of difference that passes every local test and
+then produces a wrong date in production.
+
+## The abbreviation table is worth bookmarking, not memorizing
+
+Every `datepart` has at least a short and long spelling returning identical
+results — `dd` and `day` and `d` are all the same thing. There's no need to
+memorize all of them; the ones worth knowing on sight are `day`/`dd`/`d`,
+`month`/`mm`/`m`, `year`/`yy`/`yyyy`, `hour`/`hh`, and `minute`/`mi` — reach
+for [Microsoft's full reference table](https://learn.microsoft.com/sql/t-sql/functions/dateadd-transact-sql)
+for the rest (`week`, `quarter`, `dayofyear`, `weekday`, and the
+sub-second units) rather than trying to recall them from memory.
+
+<Related>
+- [Date and time functions](/docs/functions/dates) — date arithmetic, truncation, and extraction as a group, including the function this page gives its own dedicated depth to.
+- [Date filtering exercise](/docs/exercises/date-filtering) — practice filtering a range on a date column, the other side of the date-arithmetic coin.
+</Related>
+
+<TryPlayground>Try `'+1 year'` on a leap day (`'2024-02-29'`) — SQLite rolls it forward to March 1st rather than landing on February 28th, the same overflow-instead-of-clamp behavior as the month-end case above.</TryPlayground>

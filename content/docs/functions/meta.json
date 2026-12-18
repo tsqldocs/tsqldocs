@@ -13,9 +13,12 @@
     "string_agg",
     "---Scalar---",
     "coalesce",
+    "---Conversion---",
+    "try_convert",
     "---Text---",
     "strings",
     "---Date & time---",
-    "dates"
+    "dates",
+    "dateadd"
   ]
 }
