@@ -1,0 +1,74 @@
+---
+title: DATEDIFF
+description: Count how many datepart boundaries were crossed between two dates — not how much time elapsed, which is the single most common misreading of this function's result.
+---
+
+## Syntax
+
+```sql
+DATEDIFF(datepart, startdate, enddate)
+```
+
+<AnnotatedCode code={`SELECT order_id, order_date,
+  DATEDIFF(day{{1}}, order_date{{2}}, '2026-04-01'{{3}}) AS days_until_q2
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `day` — the **datepart** boundary being counted: `year`, `month`,
+    `day`, `week`, `hour`, `minute`, and so on. Same keyword list as
+    [`DATEADD`](/docs/functions/dateadd)'s first argument.
+  </Annotation>
+  <Annotation n={2}>
+    `order_date` — `startdate`.
+  </Annotation>
+  <Annotation n={3}>
+    `'2026-04-01'` — `enddate`. The result is `enddate` minus `startdate`
+    — swap the two and the sign of the result flips.
+  </Annotation>
+</AnnotationList>
+
+## It counts boundaries crossed, not elapsed time
+
+This is the one thing worth internalizing before using `DATEDIFF(month, ...)`
+or `DATEDIFF(year, ...)` for anything that matters: the function counts how
+many times the `datepart` boundary was crossed between the two dates — it
+is **not** measuring elapsed duration in that unit, and the two can
+disagree sharply.
+
+`DATEDIFF(month, '2022-01-29', '2022-02-01')` returns `1` — only *3 days*
+apart, but one month-boundary (January → February) sits between them.
+`DATEDIFF(month, '2026-01-01', '2026-01-31')` returns `0` — a full *30
+days* apart, but both dates are in January, so no boundary was crossed at
+all:
+
+<SqlRunner query={`SELECT
+  (CAST(strftime('%Y','2022-02-01') AS INTEGER) - CAST(strftime('%Y','2022-01-29') AS INTEGER)) * 12
+    + (CAST(strftime('%m','2022-02-01') AS INTEGER) - CAST(strftime('%m','2022-01-29') AS INTEGER))
+    AS months_3_days_apart,
+  (CAST(strftime('%Y','2026-01-31') AS INTEGER) - CAST(strftime('%Y','2026-01-01') AS INTEGER)) * 12
+    + (CAST(strftime('%m','2026-01-31') AS INTEGER) - CAST(strftime('%m','2026-01-01') AS INTEGER))
+    AS months_30_days_apart;`} />
+
+That's a real SQLite expression computing the exact same year/month
+arithmetic `DATEDIFF(month, ...)` does internally — not an approximation —
+since SQLite has no `DATEDIFF` function to call directly, but calendar
+component subtraction is portable SQL either way. 3 days apart gives `1`;
+30 days apart gives `0`. If you need actual elapsed duration regardless of
+calendar boundaries, count in `day`s (or smaller) and divide, rather than
+asking for `month`/`year`/`quarter` directly.
+
+## Can't call the function by its real name in the playground
+
+SQLite has no function literally named `DATEDIFF`. For a straightforward
+elapsed-days count (not the boundary-crossing semantics above, just "how
+many days apart"), `julianday()` subtraction is the portable equivalent:
+
+<SqlRunner query={`SELECT order_id, order_date,
+  CAST(julianday('2026-04-01') - julianday(order_date) AS INTEGER) AS days_until_q2
+FROM orders;`} />
+
+<Related>
+- [DATEADD](/docs/functions/dateadd) — the other half of date arithmetic; shares the same datepart keyword list.
+- [Date and time functions](/docs/functions/dates) — date arithmetic, truncation, and extraction as a group.
+</Related>

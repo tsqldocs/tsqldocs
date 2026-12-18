@@ -1,0 +1,64 @@
+---
+title: IIF
+description: A shorthand for a two-branch CASE expression — exactly as much as CASE WHEN ... THEN ... ELSE ... END does for the simplest, most common shape, no more.
+---
+
+## Syntax
+
+```sql
+IIF(boolean_expression, true_value, false_value)
+```
+
+<AnnotatedCode code={`SELECT order_id, amount,
+  IIF(amount >= 500{{1}}, 'large'{{2}}, 'normal'{{3}}) AS size
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `amount >= 500` — the condition. Exactly one condition, always — unlike
+    `CASE`, there's no `IIF` form with multiple branches.
+  </Annotation>
+  <Annotation n={2}>
+    `'large'` — returned when the condition is `TRUE`.
+  </Annotation>
+  <Annotation n={3}>
+    `'normal'` — returned otherwise: when the condition is `FALSE`, **or**
+    when it's `UNKNOWN` (the three-valued-logic result of a `NULL`
+    comparison). `IIF` only has two outcomes to give you; there's no third
+    slot for "the condition itself was `NULL`."
+  </Annotation>
+</AnnotationList>
+
+## What it is: sugar over CASE, nothing more
+
+`IIF(cond, a, b)` is exactly equivalent to
+`CASE WHEN cond THEN a ELSE b END` — SQL Server's own documentation
+describes it that way, and it compiles to the same plan. Reach for it when
+a condition genuinely has only two outcomes and the shorthand reads more
+clearly; reach for full `CASE WHEN` the moment there's a third branch, since
+`IIF` has no way to express one:
+
+<SqlRunner query={`SELECT order_id, amount,
+  CASE
+    WHEN amount >= 500 THEN 'large'
+    WHEN amount >= 100 THEN 'medium'
+    ELSE 'small'
+  END AS size
+FROM orders;`} />
+
+Three branches — `IIF` can't express this at all, not even nested, without
+losing the clarity it exists for in the first place.
+
+## Runs natively here — no workaround needed
+
+Unlike most of the SQL-Server-specific functions on this site, SQLite
+actually implements `IIF` itself, with the identical two-branch signature:
+
+<SqlRunner query={`SELECT order_id, amount,
+  IIF(amount >= 500, 'large', 'normal') AS size
+FROM orders;`} />
+
+<Related>
+- [CASE](/docs/core/case) — the full expression `IIF` is shorthand for, with as many branches as needed.
+- [COALESCE](/docs/functions/coalesce) — a different two-value shorthand, for "first non-NULL" rather than "condition is true."
+</Related>
