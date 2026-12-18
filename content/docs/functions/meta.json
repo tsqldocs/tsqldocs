@@ -19,6 +19,10 @@
     "strings",
     "---Date & time---",
     "dates",
-    "dateadd"
+    "dateadd",
+    "---Math---",
+    "round",
+    "---JSON---",
+    "json_value"
   ]
 }

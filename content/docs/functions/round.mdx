@@ -1,0 +1,82 @@
+---
+title: ROUND
+description: Round a number to a given number of decimal places — including, in T-SQL specifically, rounding left of the decimal point and truncating instead of rounding.
+---
+
+## Syntax
+
+```sql
+ROUND(numeric_expression, length [, function])
+```
+
+<AnnotatedCode code={`SELECT amount,
+  ROUND(amount{{1}}, -2{{2}}, 1{{3}}) AS rounded_down_to_hundred
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `amount` — the value to round. Any numeric expression: a column, a
+    literal, or a calculation.
+  </Annotation>
+  <Annotation n={2}>
+    `-2` — `length`, how many places to round to. **Positive** rounds
+    *right* of the decimal point (`2` → nearest hundredth). **Negative**
+    rounds *left* of it instead (`-2` → nearest hundred) — this is the part
+    people don't expect the first time they see it.
+  </Annotation>
+  <Annotation n={3}>
+    `1` — the optional `function` argument. `0` or omitted (the default)
+    rounds normally; **any non-zero value truncates instead of rounding** —
+    `ROUND(150.75, 0, 1)` returns `150.00`, not `151.00`.
+  </Annotation>
+</AnnotationList>
+
+## Negative length rounds left of the decimal point
+
+This is the detail worth internalizing: `ROUND(748.58, -1)` returns
+`750.00`, and `ROUND(748.58, -2)` returns `700.00` — negative `length`
+doesn't mean "round to a negative number of decimals," it means "round to
+the nearest ten / hundred / thousand," counting left from the decimal
+point instead of right.
+
+<SqlRunner query={`SELECT customer_id, amount,
+  CASE WHEN amount >= 100 THEN amount - (amount % 100) ELSE amount END AS rounded_down_hundred
+FROM orders
+ORDER BY amount DESC;`} />
+
+(That `CASE`/modulo expression above is a portable stand-in for
+`ROUND(amount, -2)`'s *rounding-down* behavior specifically — real T-SQL
+`ROUND` with a negative length rounds to the *nearest* hundred, not always
+down; see the gap below for why this sandbox can't show the real function
+directly.)
+
+## Can't demonstrate the real function in the playground
+
+SQLite's own `ROUND` only accepts **one or two** arguments — a value, and
+optionally a positive number of decimal places. Both the negative-length
+behavior and the third (`function`/truncate) argument are T-SQL-specific
+extensions with no SQLite equivalent at all:
+
+<SqlRunner query={`SELECT ROUND(123.456, 2) AS result;`} />
+
+That's the one shape SQLite supports. A negative length, or a third
+argument, is a syntax error here — reproduce the examples above (`ROUND(748.58,
+-1)`, `ROUND(150.75, 0, 1)`) against a real SQL Server instance.
+
+## Why ROUND(748.58, -3) can raise an arithmetic overflow
+
+A literal like `748.58` is implicitly typed `decimal(5,2)` — 5 total
+digits, 2 after the decimal point. Rounding it to the nearest thousand
+would need a result with more digits before the decimal point than the
+literal's own type has room for, so SQL Server raises an overflow error
+instead of silently widening it. Cast to a wider type first if you need
+headroom for the rounded result:
+
+```sql
+SELECT ROUND(CAST(748.58 AS DECIMAL(10, 2)), -3);
+```
+
+<Related>
+- [Data type precedence checker](/tools/type-precedence) — related, but a different question: which type wins when two different ones meet, not how a single value gets rounded.
+- [Arithmetic overflow error](/fix/arithmetic-overflow) — the general version of the overflow this page's `ROUND(748.58, -3)` example triggers.
+</Related>

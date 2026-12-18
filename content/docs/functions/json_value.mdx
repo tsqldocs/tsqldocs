@@ -1,0 +1,72 @@
+---
+title: JSON_VALUE
+description: Extract one scalar value from a JSON string by path — the strict, scalar-only counterpart to JSON_QUERY, which extracts objects and arrays instead.
+---
+
+## Syntax
+
+```sql
+JSON_VALUE(expression, path)
+```
+
+<AnnotatedCode code={`SELECT JSON_VALUE('{"name": "Acme Corp", "country": "US"}'{{1}}, '$.name'{{2}}) AS name;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `expression` — a column or string containing JSON text. T-SQL has no
+    dedicated JSON data type; JSON is just text, validated and navigated by
+    functions like this one rather than enforced by the column's type.
+  </Annotation>
+  <Annotation n={2}>
+    `path` — a `$.property.nested.property` expression locating the value
+    to pull out. `$` means the document root; `$.a.b` reaches into a
+    nested object, `$.a[0]` indexes into an array.
+  </Annotation>
+</AnnotationList>
+
+## Can't run this exact function name in the playground
+
+SQLite has no function literally named `JSON_VALUE` — its own
+`json_extract(expression, path)` takes the same two arguments and the same
+path syntax:
+
+<SqlRunner query={`SELECT json_extract('{"name": "Acme Corp", "country": "US"}', '$.name') AS name;`} />
+
+## JSON_VALUE only returns scalars — this is the gotcha worth knowing
+
+If the path points at a JSON **object or array** instead of a scalar value
+(a string, number, boolean, or null), real T-SQL `JSON_VALUE` returns
+`NULL` — not the object, not an error (in the default "lax" mode; "strict"
+mode raises an error instead for the same case). Pulling out an object or
+array is `JSON_QUERY`'s job, not `JSON_VALUE`'s:
+
+```sql
+-- path points at an object, not a scalar
+DECLARE @doc NVARCHAR(MAX) = '{"customer": {"name": "Acme Corp"}}';
+
+SELECT JSON_VALUE(@doc, '$.customer') AS via_json_value;  -- NULL
+SELECT JSON_QUERY(@doc, '$.customer') AS via_json_query;  -- {"name": "Acme Corp"}
+```
+
+SQLite's `json_extract` makes no such distinction — it happily returns a
+nested object as a JSON-text string regardless of whether the path lands
+on a scalar or not:
+
+<SqlRunner query={`SELECT json_extract('{"customer": {"name": "Acme Corp"}}', '$.customer') AS result;`} />
+
+That's real, verified SQLite behavior, not a simplification — but it means
+this specific sandbox can't show you `JSON_VALUE`'s actual scalar-only
+restriction. Reproduce the `NULL`-for-object-paths behavior (and
+`JSON_QUERY`'s contrasting behavior) against a real SQL Server instance.
+
+## A missing path returns NULL, not an error
+
+Same in both T-SQL and SQLite — a path that doesn't exist in the document
+is a quiet `NULL`, not a thrown error:
+
+<SqlRunner query={`SELECT json_extract('{"name": "Acme Corp"}', '$.missing_field') AS result;`} />
+
+<Related>
+- [STRING_AGG](/docs/functions/string_agg) — a different kind of "reshape rows into one value" function, string concatenation instead of JSON navigation.
+- [Data type precedence checker](/tools/type-precedence) — `json` is now rank 1 in SQL Server's own precedence table, ahead of every other type.
+</Related>
