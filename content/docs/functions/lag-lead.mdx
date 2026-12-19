@@ -1,0 +1,92 @@
+---
+title: LAG / LEAD
+description: Read a value from a previous or next row within the same ordered partition — without a self-join.
+---
+
+## Syntax
+
+```sql
+LAG  (scalar_expression [, offset [, default]]) OVER (...)
+LEAD (scalar_expression [, offset [, default]]) OVER (...)
+```
+
+<AnnotatedCode code={`LEAD(revenue{{1}}, 1{{2}}, 0{{3}}) OVER (
+  PARTITION BY region{{4}}
+  ORDER BY month{{5}}
+)`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `scalar_expression` — the column (or expression) to pull from the other row.
+  </Annotation>
+  <Annotation n={2}>
+    `offset` — how many rows away to look. Optional, defaults to `1` (the
+    immediately preceding row for `LAG`, the immediately following row for `LEAD`).
+  </Annotation>
+  <Annotation n={3}>
+    `default` — what to return when the offset row doesn't exist (the first
+    row has no "previous", the last has no "next"). Optional, defaults to `NULL`.
+  </Annotation>
+  <Annotation n={4}>
+    `PARTITION BY` — optional. Restarts the look-back/look-ahead at each
+    partition boundary, so row 1 of partition 2 never sees row N of partition 1.
+  </Annotation>
+  <Annotation n={5}>
+    `ORDER BY` — required. "Previous" and "next" only mean something relative
+    to this ordering; there's no implicit row order to fall back on.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`LAG` and `LEAD` read a value from another row in the same result set —
+one row back, or one row forward — without a self-join. The classic use is
+period-over-period comparison: this month's revenue next to last month's.
+
+<SqlRunner query={`SELECT month, revenue,
+  LAG(revenue) OVER (ORDER BY month) AS prev_revenue,
+  revenue - LAG(revenue) OVER (ORDER BY month) AS change
+FROM monthly_revenue
+ORDER BY month;`} />
+
+January has no prior row, so `prev_revenue` and `change` are both `NULL` —
+not `0`. `LEAD` is the mirror image, reading forward instead of back:
+
+<SqlRunner query={`SELECT month, revenue,
+  LEAD(revenue) OVER (ORDER BY month) AS next_revenue
+FROM monthly_revenue
+ORDER BY month;`} />
+
+April, the last row, has no next row — `next_revenue` is `NULL` there instead.
+
+## Replacing the edge NULL with a default
+
+Pass a third argument to use something other than `NULL` when the offset
+row doesn't exist — useful when a downstream calculation can't handle `NULL`:
+
+<SqlRunner query={`SELECT month, revenue,
+  LAG(revenue, 1, 0) OVER (ORDER BY month) AS prev_revenue
+FROM monthly_revenue
+ORDER BY month;`} />
+
+January's `prev_revenue` is now `0` instead of `NULL` — picked explicitly,
+not a side effect.
+
+## Before window functions: this needed a self-join
+
+Without `LAG`, "this row next to the previous row" meant joining the table
+to itself on "one less than my row number," which gets awkward fast once
+`PARTITION BY` is involved. `LAG`/`LEAD` replace that self-join outright —
+reach for them any time the task is phrased as "compare this row to the
+one before/after it."
+
+<Related>
+- [ROW_NUMBER](/docs/functions/row_number) — numbers rows instead of reading across them; often paired with `LAG`/`LEAD` when the self-join alternative also needs a stable row order.
+- [DATEDIFF](/docs/functions/datediff) — once you have the previous row's date via `LAG`, this is the usual next step to measure the gap.
+</Related>
+
+## Safety checklist
+
+- always specify `ORDER BY` — `LAG`/`LEAD` without it is not just unordered, it's meaningless
+- decide whether edge rows should get `NULL` or an explicit default
+- use `PARTITION BY` when "previous row" should mean "previous row in this group," not globally
