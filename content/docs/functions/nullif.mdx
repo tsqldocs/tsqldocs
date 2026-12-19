@@ -1,0 +1,62 @@
+---
+title: NULLIF
+description: Return NULL if two expressions are equal, otherwise return the first one — the direct opposite job from COALESCE/ISNULL, and easy to confuse with them by name alone.
+---
+
+## Syntax
+
+```sql
+NULLIF(expression1, expression2)
+```
+
+<AnnotatedCode code={`SELECT customer_id, amount,
+  NULLIF(amount{{1}}, 0{{2}}) AS amount_or_null
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `amount` — `expression1`, returned as-is whenever the two arguments
+    aren't equal.
+  </Annotation>
+  <Annotation n={2}>
+    `0` — `expression2`. When `amount` equals exactly this, the result is
+    `NULL` instead of `0`.
+  </Annotation>
+</AnnotationList>
+
+## What it does, and why the name is easy to misread
+
+`NULLIF(a, b)` returns `NULL` when `a = b`, and `a` otherwise. Despite the
+similar name, it's doing the **opposite** job from `COALESCE`/`ISNULL` —
+those turn a `NULL` *into* a real value; `NULLIF` turns a specific real
+value *into* `NULL`.
+
+<SqlRunner query={`SELECT customer_id, amount, NULLIF(amount, 0) AS amount_or_null
+FROM orders
+WHERE customer_id = 5;`} />
+
+Customer 5's order with `amount = 0` becomes `NULL` in the output; every
+other row passes through unchanged.
+
+## The one thing it's genuinely built for: guarding division by zero
+
+This is `NULLIF`'s single most common real use — turning a potential
+divide-by-zero into a clean `NULL` result instead of an error, without a
+`CASE` expression to spell it out:
+
+<SqlRunner query={`SELECT customer_id,
+  SUM(amount) / NULLIF(COUNT(*), 0) AS avg_order_amount
+FROM orders
+GROUP BY customer_id;`} />
+
+`COUNT(*)` can never actually be `0` for a group that exists at all (a
+`GROUP BY` can't produce an empty group), so this specific example is
+mostly illustrative — the real version of this pattern shows up guarding
+a *column* that can legitimately be zero, like dividing by a quantity or a
+denominator that comes from user input rather than from `COUNT(*)`
+itself.
+
+<Related>
+- [COALESCE](/docs/functions/coalesce) — the opposite direction: filling in a value when one *is* NULL, instead of creating a NULL on purpose.
+- [Division by zero](/fix/division-by-zero) — the broader divide-by-zero topic this pattern guards against.
+</Related>

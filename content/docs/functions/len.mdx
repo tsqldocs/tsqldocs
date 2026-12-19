@@ -1,0 +1,71 @@
+---
+title: LEN
+description: Count the characters in a string — except trailing spaces, which it silently ignores. DATALENGTH is the function that doesn't.
+---
+
+## Syntax
+
+```sql
+LEN(string_expression)
+```
+
+<AnnotatedCode code={`SELECT LEN('123   '){{1}};
+SELECT DATALENGTH('123   '){{2}};`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `LEN('123   ')` — returns `3`, not `6`. `LEN` counts **characters**,
+    and it specifically ignores trailing spaces while doing it — this is
+    documented, intentional behavior, not a bug.
+  </Annotation>
+  <Annotation n={2}>
+    `DATALENGTH('123   ')` — returns `6`. `DATALENGTH` counts the raw
+    number of **bytes** used to store the value, trailing spaces and all.
+    For a plain non-Unicode string these two numbers would match if `LEN`
+    didn't have its trailing-space exception — that's the entire
+    difference between them in one example.
+  </Annotation>
+</AnnotationList>
+
+## Where this actually bites
+
+A column holding codes or IDs that sometimes pick up trailing whitespace
+from an import or a fixed-width `CHAR` column silently reports the wrong
+length with `LEN` — not an error, just a number that's quietly short of
+what `DATALENGTH` (or counting the string by hand) would say. `CHAR(10)`
+columns specifically make this worse: `LEN` reports the length of the
+*content*, ignoring the padding `CHAR` adds to fill the column, while
+`DATALENGTH` reports the column's full declared width regardless of what
+was actually stored.
+
+## A related gotcha: T-SQL string equality also ignores trailing spaces
+
+This isn't about `LEN` directly, but it's close enough to be worth knowing
+alongside it: SQL Server's `=` comparison **also** ignores trailing spaces
+— `'abc' = 'abc '` is `TRUE` in T-SQL. SQLite does not share this
+behavior, which this sandbox can show directly:
+
+<SqlRunner query={`SELECT 'abc' = 'abc ' AS are_they_equal;`} />
+
+That returns `0` (false) here — SQLite treats the extra space as a real
+difference. The same comparison in real SQL Server returns `1` (true).
+Neither engine is "wrong"; they're following genuinely different,
+documented rules for trailing whitespace, and it's worth testing an
+engine's actual behavior rather than assuming either one when it matters.
+
+## Can't call the function by its real name in the playground
+
+SQLite has no function named `LEN`. Its own `LENGTH()` counts raw
+characters with no trailing-space exception at all — behaviorally closer
+to `DATALENGTH` than to `LEN`:
+
+<SqlRunner query={`SELECT LENGTH('123   ') AS result;`} />
+
+That returns `6`, matching `DATALENGTH`'s answer, not `LEN`'s — there's no
+function in this sandbox that reproduces `LEN`'s specific trim-trailing-
+spaces behavior. Reproduce the real `LEN('123   ')` → `3` result against
+an actual SQL Server instance.
+
+<Related>
+- [String functions](/docs/functions/strings) — length, trimming, substrings, and the other common string operations as a group.
+</Related>
