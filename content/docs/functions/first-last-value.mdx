@@ -1,0 +1,97 @@
+---
+title: FIRST_VALUE / LAST_VALUE
+description: Pull the first or last value in a window — and the default frame that quietly breaks LAST_VALUE for almost everyone.
+---
+
+## Syntax
+
+```sql
+FIRST_VALUE (scalar_expression) OVER (...)
+LAST_VALUE  (scalar_expression) OVER (...)
+```
+
+<AnnotatedCode code={`LAST_VALUE(amount{{1}}) OVER (
+  PARTITION BY customer_id{{2}}
+  ORDER BY order_date{{3}}
+  ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING{{4}}
+)`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `scalar_expression` — the column (or expression) to read from the first
+    or last row of the window frame.
+  </Annotation>
+  <Annotation n={2}>
+    `PARTITION BY` — optional. Restarts "first"/"last" at each partition boundary.
+  </Annotation>
+  <Annotation n={3}>
+    `ORDER BY` — required. "First" and "last" are only meaningful relative
+    to this ordering.
+  </Annotation>
+  <Annotation n={4}>
+    The frame clause — **this is the part almost everyone gets wrong for
+    `LAST_VALUE`**, covered below. Without it, `LAST_VALUE` silently uses a
+    different, much smaller window than most people expect.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`FIRST_VALUE` and `LAST_VALUE` return a value from the first or last row of
+the current window frame — not the whole partition, the **frame**, which is
+a narrower concept that defaults to something surprising.
+
+## The gotcha: LAST_VALUE's default frame isn't the whole partition
+
+Every window function has an implicit frame when none is specified. For
+`ORDER BY` without an explicit frame clause, that default is `RANGE BETWEEN
+UNBOUNDED PRECEDING AND CURRENT ROW` — the frame grows one row at a time as
+you move down the partition. For `FIRST_VALUE`, "first row of the frame" is
+always the partition's actual first row, so this default is harmless. For
+`LAST_VALUE`, "last row of the frame" becomes **the current row itself**,
+every time:
+
+<SqlRunner query={`SELECT order_id, customer_id, order_date, amount,
+  FIRST_VALUE(amount) OVER (PARTITION BY customer_id ORDER BY order_date) AS first_amt,
+  LAST_VALUE(amount) OVER (PARTITION BY customer_id ORDER BY order_date) AS last_amt_default
+FROM orders
+ORDER BY customer_id, order_date;`} />
+
+`last_amt_default` just echoes each row's own `amount` — it never reaches
+the partition's real last row. `first_amt` works fine, because the first
+row of a growing frame never changes.
+
+## The fix: an explicit full-partition frame
+
+Tell the frame to cover the whole partition, not just "up to here":
+
+<SqlRunner query={`SELECT order_id, customer_id, order_date, amount,
+  LAST_VALUE(amount) OVER (
+    PARTITION BY customer_id ORDER BY order_date
+    ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+  ) AS last_amt_fixed
+FROM orders
+ORDER BY customer_id, order_date;`} />
+
+Now every row in customer 1's partition correctly reports `200` — the
+amount from the actual last row (`2026-02-14`), not whatever row happens
+to be current.
+
+## Reaching for LAG/LEAD instead
+
+For "the previous/next row's value," [LAG and LEAD](/docs/functions/lag-lead)
+don't have a frame to misconfigure — they take an explicit offset instead.
+`FIRST_VALUE`/`LAST_VALUE` earn their keep specifically for "the first/last
+value in this group," not "the row next to this one."
+
+<Related>
+- [LAG / LEAD](/docs/functions/lag-lead) — offset-based row access; no frame clause involved.
+- [ROW_NUMBER](/docs/functions/row_number) — an alternative way to get "the first/last row" when you need the whole row, not just one column: rank and filter to `rn = 1`.
+- [MIN / MAX](/docs/functions/min-max) — the aggregate-level equivalent of "first/last value" when you don't need the specific row, just the extreme value.
+</Related>
+
+## Safety checklist
+
+- for `LAST_VALUE`, always add `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING` unless the default frame is actually what's wanted
+- confirm `ORDER BY` reflects the order "first"/"last" should mean
+- prefer `LAG`/`LEAD` when the real goal is "the adjacent row," not "the extreme row"

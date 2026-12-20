@@ -6,6 +6,7 @@
     "rank",
     "dense_rank",
     "lag-lead",
+    "first-last-value",
     "---Aggregates---",
     "count",
     "sum",
@@ -31,6 +32,7 @@
     "eomonth",
     "---Math---",
     "round",
+    "ceiling-floor",
     "---JSON---",
     "json_value"
   ]

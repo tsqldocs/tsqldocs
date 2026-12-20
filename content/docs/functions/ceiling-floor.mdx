@@ -1,0 +1,69 @@
+---
+title: CEILING / FLOOR
+description: Round toward positive or negative infinity — not toward zero, and not to the nearest value like ROUND.
+---
+
+## Syntax
+
+```sql
+CEILING(numeric_expression)
+FLOOR(numeric_expression)
+```
+
+<AnnotatedCode code={`FLOOR(-4.1{{1}})`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `numeric_expression` — any numeric type. `FLOOR` returns the largest
+    integer **less than or equal to** the value; `CEILING` returns the
+    smallest integer **greater than or equal to** it.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`CEILING` rounds up toward positive infinity. `FLOOR` rounds down toward
+negative infinity. Neither rounds to the *nearest* value the way
+[ROUND](/docs/functions/round) does — they always move in one direction,
+which matters once negative numbers are involved:
+
+<SqlRunner query={`SELECT FLOOR(4.9) AS floor_positive, FLOOR(-4.1) AS floor_negative;`} />
+
+`FLOOR(4.9)` is `4` — unsurprising. `FLOOR(-4.1)` is `-5`, not `-4` — floor
+always moves toward negative infinity, so for a negative number that means
+moving further from zero, not closer to it.
+
+## FLOOR matches by name; CEILING doesn't
+
+`FLOOR` runs natively in this sandbox — same name, same behavior. `CEILING`
+doesn't exist here; SQLite's equivalent is named `CEIL`:
+
+<SqlRunner query={`SELECT CEIL(4.1) AS ceil_result;`} />
+
+Real T-SQL `CEILING(4.1)` returns the same `5`. The function does the same
+thing in both engines — only the name changes.
+
+## Not the same as integer division's truncation
+
+Integer division in both T-SQL and SQLite truncates **toward zero**, which
+is a different rule than `FLOOR`'s "toward negative infinity" — they only
+agree for positive numbers:
+
+<SqlRunner query={`SELECT -7 / 2 AS int_division, FLOOR(-7.0 / 2) AS floor_result;`} />
+
+`-7 / 2` truncates to `-3` (drops the fractional part, moving toward zero).
+`FLOOR(-7.0 / 2)` is `-4` (moves toward negative infinity instead). If the
+goal is specifically "round down" rather than "drop the decimal," `FLOOR`
+on a non-integer division is the one that does that — plain integer
+division silently gives the wrong direction for negative results.
+
+<Related>
+- [ROUND](/docs/functions/round) — rounds to the *nearest* value (with banker's-rounding-free, straightforward half-up behavior), not toward a fixed direction.
+- [TRY_CONVERT](/docs/functions/try_convert) — converting a float to an integer type truncates toward zero, the same direction as integer division, not `FLOOR`'s direction.
+</Related>
+
+## Safety checklist
+
+- decide if the goal is "nearest" (`ROUND`), "down" (`FLOOR`), "up" (`CEILING`), or "toward zero" (cast/integer division) — they are four different rules
+- double-check behavior on negative numbers specifically; that's where these diverge
+- remember `CEILING` is spelled `CEIL` outside of T-SQL, including in this sandbox
