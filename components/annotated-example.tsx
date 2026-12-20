@@ -1,16 +1,29 @@
 import type { ReactNode } from 'react';
 import { Fragment } from 'react';
 
-// One consistent badge color everywhere — the number is what correlates a
-// badge to its explanation, not the color. A different color per badge (what
-// the first version of this component did) implied a semantic that didn't
-// actually exist (no fixed meaning for "blue" vs "purple"), which doesn't
-// hold up once this is the template for dozens of function pages.
-const BADGE_CLASS =
-  'mx-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-fd-primary align-middle text-[10px] font-bold text-fd-primary-foreground';
+// Color is assigned purely by position (badge 1 is always sky, badge 2 is
+// always violet, and so on, cycling past 5) — fixed and mechanical, the same
+// rule on every page. The first version of this component picked a color per
+// badge by hand, which implied a meaning that didn't exist ("blue" meant
+// nothing in particular); this version never asks an author to choose a
+// color at all, so there's nothing per-page to be arbitrary about.
+const BADGE_COLORS = [
+  'bg-sky-500 text-white',
+  'bg-violet-500 text-white',
+  'bg-pink-500 text-white',
+  'bg-teal-500 text-white',
+  'bg-orange-500 text-white',
+];
+
+const BADGE_SHAPE_CLASS =
+  'mx-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-[10px] font-bold';
+
+function badgeColor(n: number) {
+  return BADGE_COLORS[(n - 1) % BADGE_COLORS.length];
+}
 
 export function Badge({ n }: { n: number }) {
-  return <span className={BADGE_CLASS}>{n}</span>;
+  return <span className={`${BADGE_SHAPE_CLASS} ${badgeColor(n)}`}>{n}</span>;
 }
 
 /**
@@ -38,7 +51,7 @@ export function AnnotationList({ children }: { children: ReactNode }) {
 export function Annotation({ n, children }: { n: number; children: ReactNode }) {
   return (
     <div className="flex items-start gap-2.5 text-sm leading-6">
-      <span className={`mt-0.5 ${BADGE_CLASS}`}>{n}</span>
+      <span className={`mt-0.5 ${BADGE_SHAPE_CLASS} ${badgeColor(n)}`}>{n}</span>
       <span className="text-fd-muted-foreground">{children}</span>
     </div>
   );
