@@ -79,6 +79,13 @@ export default function AboutPage() {
           </li>
         </ul>
 
+        <h2>Who builds it</h2>
+        <p>
+          tsqldocs is built by Dave Kern. More about him and his other projects, including the
+          sister sites for Power BI, Fabric, and Excel, is at{' '}
+          <a href="https://davekern.com">davekern.com</a>.
+        </p>
+
         <h2>Independence</h2>
         <p>
           tsqldocs is an independently-run project. It is not affiliated with, endorsed by,

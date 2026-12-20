@@ -37,6 +37,13 @@ const columns: { heading: string; links: { label: string; href: string; external
   },
 ];
 
+// Sister docs sites, linked from every footer.
+const moreDocs = [
+  { label: 'pbidocs.com', href: 'https://pbidocs.com', blurb: 'Power BI and DAX' },
+  { label: 'fabdocs.dev', href: 'https://fabdocs.dev', blurb: 'Microsoft Fabric' },
+  { label: 'xlsdocs.com', href: 'https://xlsdocs.com', blurb: 'Excel formulas' },
+];
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-fd-border bg-fd-background">
@@ -81,6 +88,19 @@ export function SiteFooter() {
         ))}
       </div>
 
+      <div className="mx-auto w-full max-w-6xl border-t border-fd-border px-6 py-8">
+        <p className="text-xs font-medium uppercase tracking-[0.1em] text-fd-muted-foreground">More docs</p>
+        <ul className="mt-3 grid gap-4 text-sm sm:grid-cols-3">
+          {moreDocs.map((site) => (
+            <li key={site.href}>
+              <a href={site.href} className="text-fd-foreground/80 transition hover:text-fd-primary">
+                {site.label}
+              </a>
+              <span className="block text-xs text-fd-muted-foreground">{site.blurb}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className="border-t border-fd-border">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-6 py-5 text-xs text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; {new Date().getFullYear()} tsqldocs.com — an independent project.</p>
