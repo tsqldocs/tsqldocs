@@ -1,0 +1,88 @@
+---
+title: DATEPART
+description: Pull one piece out of a date as an integer — using an unquoted keyword argument, which is the part that trips people up.
+---
+
+## Syntax
+
+```sql
+DATEPART(datepart, date)
+```
+
+<AnnotatedCode code={`DATEPART(month{{1}}, order_date{{2}})`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `datepart` — a keyword identifying which piece to return (`year`,
+    `month`, `day`, `weekday`, `quarter`, and others). **Not a string** —
+    it's written bare, with no quotes, as part of T-SQL's own syntax.
+  </Annotation>
+  <Annotation n={2}>
+    `date` — the date (or datetime) expression to pull the part from.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`DATEPART` returns one component of a date as an integer — the year, the
+month, the day of the week, the quarter, and so on, depending on which
+`datepart` keyword is passed.
+
+## Can't call the function by its real name in the playground
+
+SQLite has no `DATEPART`, and trying it here actually demonstrates the
+unquoted-keyword point directly, not just in the abstract — SQLite parses
+`month` as a column reference, because nothing marks it as special syntax
+the way T-SQL does:
+
+<SqlRunner query={`SELECT DATEPART(month, '2026-03-15') AS result;`} />
+
+That fails with `no such column: month` — not because `DATEPART` is
+missing (it is), but because even the attempt to call it exposes that
+`month` was never a string in the first place. Writing `DATEPART('month',
+...)` in real SQL Server is also wrong, just silently wrong instead of
+loudly: T-SQL accepts the string there too in some contexts, but the
+*keyword* form is what's documented and portable across `datepart`'s
+abbreviations (`m`, `mm`, `month` are all the same keyword).
+
+The portable equivalent here is `strftime()`, pulling the piece out as text
+and casting to an integer:
+
+<SqlRunner query={`SELECT
+  CAST(strftime('%Y', '2026-03-15') AS INTEGER) AS year,
+  CAST(strftime('%m', '2026-03-15') AS INTEGER) AS month,
+  CAST(strftime('%d', '2026-03-15') AS INTEGER) AS day;`} />
+
+That matches real `DATEPART(year, ...)`, `DATEPART(month, ...)`,
+`DATEPART(day, ...)` exactly.
+
+## The weekday gotcha: the answer depends on a session setting
+
+`DATEPART(weekday, date)` is the one `datepart` that isn't a fixed fact
+about the calendar — its result depends on `@@DATEFIRST`, which defines
+which day of the week counts as day `1`. U.S. English defaults to `7`
+(week starts on Sunday, so Sunday itself is weekday `1`). `2026-03-15` is a
+Sunday:
+
+<SqlRunner query={`SELECT strftime('%w', '2026-03-15') AS sqlite_weekday;`} />
+
+SQLite's `%w` always returns `0` for Sunday — fixed, not configurable. To
+match T-SQL's default (`DATEFIRST 7`), add `1`:
+`CAST(strftime('%w', date) AS INTEGER) + 1`. Change `SET DATEFIRST` on a
+real SQL Server connection and `DATEPART(weekday, ...)` changes with it —
+the same date, same server, different session setting, different answer.
+One documented exception: `DATEDIFF` always treats Sunday as the first day
+of the week regardless of `DATEFIRST`, specifically so it stays
+deterministic — see [DATEDIFF](/docs/functions/datediff).
+
+<Related>
+- [DATEADD](/docs/functions/dateadd) — the complementary operation: shift a date by an interval instead of reading one piece of it.
+- [DATEDIFF](/docs/functions/datediff) — counts boundaries crossed between two dates; unlike `DATEPART(weekday, ...)`, its week counting ignores `DATEFIRST`.
+- [Dates & times](/docs/functions/dates) — truncating, extracting, and bucketing dates as a group.
+</Related>
+
+## Safety checklist
+
+- never quote the `datepart` keyword — it isn't a string
+- if `weekday` is involved, confirm or explicitly set `DATEFIRST` rather than assuming the server default
+- prefer `year`/`month`/`day` for anything that needs to be portable or DATEFIRST-independent

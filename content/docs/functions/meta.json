@@ -30,6 +30,7 @@
     "dateadd",
     "datediff",
     "eomonth",
+    "datepart",
     "---Math---",
     "round",
     "ceiling-floor",
