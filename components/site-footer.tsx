@@ -88,9 +88,9 @@ export function SiteFooter() {
         ))}
       </div>
 
-      <div className="mx-auto w-full max-w-6xl border-t border-fd-border px-6 py-8">
+      <div className="mx-auto grid w-full max-w-6xl gap-x-10 gap-y-4 border-t border-fd-border px-6 py-8 text-sm sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <p className="text-xs font-medium uppercase tracking-[0.1em] text-fd-muted-foreground">More docs</p>
-        <ul className="mt-3 grid gap-4 text-sm sm:grid-cols-3">
+        <ul className="contents">
           {moreDocs.map((site) => (
             <li key={site.href}>
               <a href={site.href} className="text-fd-foreground/80 transition hover:text-fd-primary">
