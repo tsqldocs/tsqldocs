@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
 import {
   ArrowUpDownIcon,
+  BookOpenIcon,
   ChevronDownIcon,
   PlayIcon,
   ScanSearchIcon,
@@ -37,6 +38,12 @@ const columns: { heading: string; items: ToolItem[] }[] = [
         description: 'Paste a broken query and its error, get the root cause.',
         icon: StethoscopeIcon,
       },
+      {
+        href: '/errors',
+        title: 'Error Pages',
+        description: 'Browse every specific error message, one page each.',
+        icon: BookOpenIcon,
+      },
     ],
   },
   {
@@ -66,7 +73,10 @@ const headingClass = 'mb-2 px-2.5 font-mono text-[0.68rem] tracking-[0.14em] tex
 export function ToolsNavMenu() {
   const pathname = usePathname();
   const active =
-    pathname.startsWith('/tools') || pathname.startsWith('/fix') || pathname.startsWith('/docs/playground');
+    pathname.startsWith('/tools') ||
+    pathname.startsWith('/fix') ||
+    pathname.startsWith('/errors') ||
+    pathname.startsWith('/docs/playground');
 
   // Radix's DropdownMenu is click-only by default; a top-nav "mega menu"
   // is expected to open on hover too. Controlled `open` state driven by

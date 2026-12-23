@@ -7,12 +7,13 @@ import { siteUrl } from '@/lib/shared';
 export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  // /fix and /blog are the only static pages outside content/docs — their
-  // per-entry routes (content/errors, content/blog) are appended below so
-  // each URL appears exactly once.
+  // /fix, /errors, and /blog are the only static pages outside content/docs —
+  // their per-entry routes (content/errors, content/blog) are appended below
+  // so each URL appears exactly once.
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: siteUrl, changeFrequency: 'weekly', priority: 1 },
     { url: `${siteUrl}/fix`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${siteUrl}/errors`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${siteUrl}/blog`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${siteUrl}/cheatsheet`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${siteUrl}/tutorials`, changeFrequency: 'monthly', priority: 0.8 },

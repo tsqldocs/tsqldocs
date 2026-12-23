@@ -47,7 +47,7 @@ export function ErrorPagesList({ entries }: { entries: ErrorPageEntry[] }) {
         </p>
       )}
 
-      <div className="mt-2 flex flex-col gap-2">
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {filtered.map((entry) => (
           <Link
             key={entry.slug}

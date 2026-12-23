@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { StethoscopeIcon } from 'lucide-react';
+import { ArrowRightIcon, StethoscopeIcon } from 'lucide-react';
 import { QueryDoctor } from '@/components/query-doctor';
-import { ErrorPagesList } from '@/components/error-pages-list';
-import { errorSlug, getErrorPages } from '@/lib/error-source';
+import { getErrorPages } from '@/lib/error-source';
 
 export const metadata: Metadata = {
   title: 'Query Doctor',
@@ -88,21 +87,21 @@ export default function QueryDoctorPage() {
         </div>
 
         {errorPages.length > 0 && (
-          <div>
-            <h2 className="text-lg font-semibold tracking-[-0.02em] text-fd-foreground">
-              Specific error messages
-            </h2>
-            <p className="mt-1 text-sm text-fd-muted-foreground">
-              Searched the exact wording? These break down one error each, across engines.
-            </p>
-            <ErrorPagesList
-              entries={errorPages.map((entry) => ({
-                slug: errorSlug(entry.info.path),
-                title: entry.title,
-                description: entry.description,
-              }))}
-            />
-          </div>
+          <Link
+            href="/errors"
+            className="group flex items-center justify-between gap-3 rounded-xl border border-fd-border bg-fd-card p-4 transition hover:border-fd-primary/40"
+          >
+            <div>
+              <p className="font-medium text-fd-foreground group-hover:text-fd-primary">
+                Browse all {errorPages.length} error pages
+              </p>
+              <p className="mt-1 text-sm text-fd-muted-foreground">
+                Searched the exact wording? Skip the AI assistant and go straight to the page for
+                that specific error.
+              </p>
+            </div>
+            <ArrowRightIcon className="size-4 shrink-0 text-fd-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-fd-primary" />
+          </Link>
         )}
       </section>
     </main>
