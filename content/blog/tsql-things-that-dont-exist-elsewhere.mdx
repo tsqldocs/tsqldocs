@@ -1,0 +1,113 @@
+---
+title: "T-SQL things that don't exist anywhere else"
+description: Four genuinely SQL-Server-specific behaviors that look like bugs the first time they're hit, especially coming from Postgres, MySQL, or a general-purpose language.
+date: "2026-12-22"
+tags: ["t-sql", "guide"]
+---
+
+Most SQL surprises are shared across engines — `NULL` handling, join
+semantics, aggregate rules. These four aren't. They're specific to T-SQL's
+own design, with no real equivalent in Postgres, MySQL, or SQLite, and
+they tend to look like bugs the first time someone runs into them.
+
+## 1. GO isn't SQL — it's a client-side batch separator
+
+`GO` looks like a keyword. It isn't one — T-SQL itself has no idea what
+`GO` means. It's recognized by the *client tool* (SSMS, `sqlcmd`,
+Azure Data Studio) as a signal to split the script and send everything
+above it to the server as one independent batch, then start a new one.
+Each batch is compiled and run with **no memory of the previous batch** —
+including every local variable declared in it:
+
+```sql
+DECLARE @CustomerId INT = 42;
+GO
+SELECT * FROM orders WHERE customer_id = @CustomerId;
+-- Msg 137: Must declare the scalar variable "@CustomerId"
+```
+
+Nothing about this is a bug — `@CustomerId`'s batch genuinely ended at
+`GO`, and the next batch never saw it declared. The same scoping rule is
+why a variable set in one `EXEC`/`sp_executesql` dynamic SQL string can't
+be read by the outer batch either; it's a separate batch by the same
+mechanism. See [Must declare the scalar variable](/fix/must-declare-scalar-variable)
+for the full breakdown, including why SQLite doesn't catch this at all —
+an unbound `@name` there just silently evaluates to `NULL`.
+
+## 2. T-SQL has no boolean type
+
+Most languages let any non-zero value stand in for "true" in a condition.
+T-SQL doesn't — `IF`, `WHILE`, and `CASE WHEN` all require an actual
+boolean *comparison*, and a bare value, even one that returns `BIT`,
+isn't one:
+
+```sql
+IF dbo.fn_IsActive(@CustomerId)
+-- Msg 4145: An expression of non-boolean type specified in a context
+-- where a condition is expected
+```
+
+This bites hardest when a comparison gets silently dropped from a longer
+condition — `OR 20` instead of `OR amount = 20` — because the fix looks
+identical to the original intent. See
+[non-boolean expression in a condition](/fix/non-boolean-expression-in-condition)
+for the live example: the same query, run against SQLite instead, doesn't
+error at all — it just returns the same wrong answer for every row,
+because SQLite treats any non-zero value in a condition as true. T-SQL's
+refusal to compile here is doing a real favor.
+
+## 3. DATEPART's first argument is a bare keyword, not a string
+
+`DATEPART(month, order_date)` looks like it's passing the string `"month"`
+— it isn't. `month` is an unquoted keyword built into T-SQL's own syntax,
+one of a fixed set (`year`, `month`, `day`, `weekday`, `quarter`, and
+their abbreviations). Try the same call against SQLite and the gap
+becomes obvious: SQLite parses `month` as a plain column reference and
+fails with `no such column: month`, because nothing marks it as special.
+The *weekday* variant has a second surprise on top: its answer depends on
+`@@DATEFIRST`, a session setting that defines which day counts as day 1
+(Sunday, by default, in U.S. English) — same date, same server, different
+session setting, different number back. See
+[DATEPART](/docs/functions/datepart) for both gotchas verified live.
+
+## 4. STUFF + FOR XML PATH was the string-aggregation function, before there was one
+
+Before `STRING_AGG` (SQL Server 2017+), rolling multiple rows into one
+delimited string had no dedicated function at all — the standard
+workaround repurposed `FOR XML PATH('')` to concatenate rows, then used
+`STUFF` to strip the stray leading separator the trick leaves behind:
+
+```sql
+SELECT customer_id,
+  STUFF((
+    SELECT ',' + CAST(order_id AS VARCHAR)
+    FROM orders o2
+    WHERE o2.customer_id = o.customer_id
+    FOR XML PATH('')
+  ), 1, 1, '') AS order_list
+FROM orders o
+GROUP BY customer_id;
+```
+
+Nothing else about `FOR XML PATH` is involved here — it's being abused
+purely for its row-concatenating side effect, not to actually produce
+XML. If this pattern turns up in a codebase being maintained today, it's
+almost always a sign the database predates 2017, or the code does; see
+[STUFF](/docs/functions/stuff) for the trick explained in full, and
+[STRING_AGG](/docs/functions/string_agg) for the direct replacement.
+
+## The common thread
+
+All four of these are specific to how T-SQL itself is built — batch
+compilation, its type system, its date-part syntax, its (previously
+missing) string aggregation story — not accidents of one vendor's SQL
+dialect being slightly different from another's. Knowing a behavior is
+T-SQL-specific, rather than assuming it's universal SQL, is usually the
+fastest way to find the right fix instead of guessing.
+
+<Related>
+- [Must declare the scalar variable](/fix/must-declare-scalar-variable) — the full error page for #1.
+- [Non-boolean expression in a condition](/fix/non-boolean-expression-in-condition) — the full error page for #2.
+- [DATEPART](/docs/functions/datepart) — the full function page for #3.
+- [STUFF](/docs/functions/stuff) — the full function page for #4.
+</Related>
