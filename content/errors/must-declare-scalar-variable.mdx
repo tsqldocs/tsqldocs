@@ -1,0 +1,92 @@
+---
+title: '"Must declare the scalar variable" (Msg 137)'
+description: A variable is being used before SQL Server knows it exists — not always a missing DECLARE, often a GO in the middle of the script or a variable that doesn't reach into a dynamic SQL string.
+date: "2026-12-22"
+engines: ["SQL Server"]
+tags: ["troubleshooting", "variables"]
+---
+
+- **SQL Server:** `Msg 137, Level 15, State 2` followed by
+  `Must declare the scalar variable "@CustomerId".`
+
+This one is specific to T-SQL — it's about `@`-prefixed local variables,
+which plain ANSI SQL doesn't have at all (PostgreSQL and MySQL only get
+variables inside stored procedure/function bodies, not in an ad hoc query
+window the way T-SQL allows).
+
+## The cause, in order of how often each one actually happens
+
+**An actual missing `DECLARE`** — the simplest case, and worth ruling out
+first:
+
+```sql
+SELECT * FROM orders WHERE customer_id = @CustomerId;
+-- Msg 137: @CustomerId was never declared anywhere above this line
+```
+
+**A `GO` between the `DECLARE` and where the variable is used.** `GO` is
+not part of T-SQL — it's a batch separator recognized by the client tool
+(SSMS, `sqlcmd`), and every batch starts with a completely clean slate.
+A variable declared in one batch does not exist in the next one, even
+though they're in the same script, same window, same execution:
+
+```sql
+DECLARE @CustomerId INT = 42;
+GO
+SELECT * FROM orders WHERE customer_id = @CustomerId;
+-- Msg 137 — @CustomerId's batch ended at GO, this is a new batch
+```
+
+The fix is just removing the `GO` so both statements share one batch —
+assuming there isn't a real reason (like a `CREATE PROCEDURE` needing to
+be the only statement in its batch) that put it there.
+
+**A variable referenced inside a dynamic SQL string, but declared
+outside it.** `EXEC(@sql)` or `sp_executesql` runs the string as its own
+separate batch, with its own scope — it can't see the calling batch's
+variables just because the string was built nearby:
+
+```sql
+DECLARE @CustomerId INT = 42;
+EXEC('SELECT * FROM orders WHERE customer_id = @CustomerId');
+-- Msg 137 — the string has no idea @CustomerId exists
+```
+
+The fix is either concatenating the value into the string directly, or
+(much safer, avoids SQL injection) passing it as a parameter through
+`sp_executesql`:
+
+```sql
+EXEC sp_executesql
+  N'SELECT * FROM orders WHERE customer_id = @CustomerId',
+  N'@CustomerId INT',
+  @CustomerId = 42;
+```
+
+See [Dynamic SQL and sp_executesql](/blog/dynamic-sql-sp-executesql) for
+the full pattern.
+
+**A plain typo** — an extra or missing letter, or (rarer, only under a
+case-sensitive collation) a casing mismatch between where it was declared
+and where it's used.
+
+## What SQLite does instead: fails silently, not loudly
+
+This is the interesting part to actually run. SQLite doesn't have
+`DECLARE` — attempting it is a syntax error, full stop. But an
+undeclared `@`-prefixed name used directly in a query isn't rejected at
+all: SQLite treats `@name` as an unbound *parameter placeholder*, and an
+unbound parameter simply evaluates to `NULL`:
+
+<SqlRunner query={`SELECT @CustomerId AS result;`} />
+
+Real SQL Server would refuse to even compile this with Msg 137. SQLite
+runs it and quietly returns `NULL` — no error, no warning, just a value
+that's probably not what was intended. T-SQL's hard failure here is
+arguably the friendlier behavior: it stops the mistake before it can
+produce a wrong result silently.
+
+<Related>
+- [Dynamic SQL and sp_executesql](/blog/dynamic-sql-sp-executesql) — building and running SQL from a string, including passing variables in safely.
+- [CTE vs temp table vs table variable](/blog/cte-vs-temp-table-vs-table-variable) — the other kind of T-SQL "variable," with its own different scoping rules.
+</Related>

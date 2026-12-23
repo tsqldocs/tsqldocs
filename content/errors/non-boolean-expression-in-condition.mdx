@@ -1,0 +1,83 @@
+---
+title: '"An expression of non-boolean type specified in a context where a condition is expected" (Msg 4145)'
+description: T-SQL has no boolean type to coerce a bare value into true/false — an IF, WHILE, or CASE WHEN needs an actual comparison, not just a value that looks meaningful.
+date: "2026-12-22"
+engines: ["SQL Server"]
+tags: ["troubleshooting", "type-coercion"]
+---
+
+- **SQL Server:** `Msg 4145, Level 15, State 1` followed by
+  `An expression of non-boolean type specified in a context where a
+  condition is expected, near '...'.`
+
+T-SQL (unlike C, Python, or JavaScript) has no implicit "truthy" value —
+a bare number or variable can't stand in for `TRUE`/`FALSE` in an `IF`,
+`WHILE`, or `CASE WHEN`. Something has to actually evaluate to a boolean
+comparison.
+
+## The classic trap: a dropped comparison after OR/AND
+
+```sql
+IF dbo.fn_IsActive(@CustomerId) = 1 OR 1 = 1
+```
+
+looks redundant, so it gets "simplified" to:
+
+```sql
+IF dbo.fn_IsActive(@CustomerId) = 1 OR 1
+-- Msg 4145 — the bare literal `1` isn't a boolean expression
+```
+
+The `= 1` comparison on the left is fine on its own; it's the bare
+literal on the right of `OR` that fails, because it was never compared to
+anything. The fix is to always write the comparison out, even when it
+feels redundant: `OR 1 = 1`, not `OR 1`.
+
+## The same trap with a BIT-returning function or column
+
+```sql
+IF dbo.fn_IsActive(@CustomerId)
+-- Msg 4145, even though fn_IsActive returns BIT
+```
+
+`BIT` is SQL Server's closest thing to a boolean type, but it's still not
+*the* boolean type `IF` requires — it has to be compared explicitly:
+
+```sql
+IF dbo.fn_IsActive(@CustomerId) = 1
+```
+
+## Where this actually bites: CASE WHEN with a dropped range check
+
+```sql
+CASE WHEN amount BETWEEN 1 AND 10 OR 20 THEN 'small or twenty' ELSE 'other' END
+-- Msg 4145 — `OR 20` is a bare literal, not `OR amount = 20`
+```
+
+The intent was almost certainly "small, or exactly 20" — but `OR 20`
+never compares `20` to anything, so it isn't a condition at all. The fix
+is the same: spell out the comparison, `OR amount = 20`.
+
+## What SQLite does instead: runs it, silently wrong every time
+
+This is worth actually seeing, because it's not just "SQLite doesn't
+error" — it executes and returns a *specific wrong answer* for every row,
+with nothing to signal that anything went wrong. SQLite has no strict
+boolean-context check: any non-zero value in a condition position is
+simply treated as true.
+
+<SqlRunner query={`SELECT order_id, amount,
+  CASE WHEN amount BETWEEN 1 AND 10 OR 20 THEN 'small or twenty' ELSE 'other' END AS bucket
+FROM orders;`} />
+
+Every row comes back `'small or twenty'` — including the `1000`-amount
+order — because `OR 20` is truthy regardless of `amount`, so the whole
+`CASE WHEN` condition is always true. Real SQL Server never runs this
+query at all; Msg 4145 stops it at compile time, before it can return a
+row of wrong data. The error here is doing a real favor — the alternative
+isn't "no error," it's silently wrong results in production.
+
+<Related>
+- [Division by zero](/fix/division-by-zero) — another case where T-SQL fails loudly and SQLite's more permissive arithmetic doesn't.
+- [Comparing incompatible types](/fix/comparing-incompatible-types) — a related category of "this looks like it should work" type-checking error.
+</Related>
