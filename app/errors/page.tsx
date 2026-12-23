@@ -15,7 +15,7 @@ export default function ErrorsIndexPage() {
 
   return (
     <main className="flex flex-1 flex-col">
-      <section className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-16 md:py-20">
+      <section className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-16 md:py-20">
         <div>
           <h1 className="text-4xl font-semibold tracking-[-0.04em] text-fd-foreground md:text-5xl">
             Error messages
