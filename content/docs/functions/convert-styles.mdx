@@ -1,0 +1,84 @@
+---
+title: CONVERT style codes
+description: CONVERT's optional third argument picks a date/time format from a fixed numbered list — fast, but only as flexible as the list.
+---
+
+## Syntax
+
+```sql
+CONVERT(data_type [(length)], expression [, style])
+```
+
+<AnnotatedCode code={`CONVERT(VARCHAR, order_date{{1}}, 23{{2}})`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `expression` — the date/time (or numeric) value being converted to text.
+  </Annotation>
+  <Annotation n={2}>
+    `style` — a number selecting one specific, fixed output format from a
+    documented list. There's no custom-pattern option the way
+    [`FORMAT`](/docs/functions/format) has — only these numbers.
+  </Annotation>
+</AnnotationList>
+
+## The style codes that actually come up
+
+| Style | Format | Example |
+| --- | --- | --- |
+| `23` | `yyyy-mm-dd` | `2026-12-26` |
+| `101` | `mm/dd/yyyy` (US) | `12/26/2026` |
+| `103` | `dd/mm/yyyy` (UK/European) | `26/12/2026` |
+| `112` | `yyyymmdd` (no separators) | `20261226` |
+| `120` | `yyyy-mm-dd hh:mi:ss` (ODBC canonical) | `2026-12-26 14:30:00` |
+| `126` | ISO 8601, with `T` and milliseconds | `2026-12-26T14:30:00.000` |
+
+This is a small, practical subset — Microsoft's full reference lists many
+more (currency-locale variants, two-digit-year forms), but these six
+cover the overwhelming majority of real usage: `23`/`120`/`126` for
+storing or comparing dates unambiguously, `101`/`103` for
+region-formatted display, `112` for a sortable, separator-free string
+(common in filenames and log output).
+
+## Why 23/120/126 are the ones worth defaulting to
+
+`101` and `103` are exactly the kind of ambiguous `mm/dd` vs `dd/mm`
+strings covered in
+[date conversion from character string](/fix/date-conversion-ambiguous-format)
+— fine for *displaying* a date to a known audience, risky for anything
+that gets parsed back into a date later, since that depends on whatever
+`DATEFORMAT` the reading session happens to have. `23`/`120`/`126` are
+ISO-ordered and avoid that entire class of problem.
+
+## Can't call CONVERT with a bare type name here — same reason as always
+
+SQLite parses `VARCHAR` as a plain identifier, not a type keyword in this
+position, so `CONVERT(VARCHAR, ..., 23)` fails the same way other T-SQL
+conversion syntax does in this sandbox (see
+[TRY_CONVERT](/docs/functions/try_convert)). `strftime()` reproduces each
+style's actual output:
+
+<SqlRunner query={`SELECT strftime('%Y-%m-%d', '2026-12-26')          AS style_23,
+  strftime('%m/%d/%Y', '2026-12-26')          AS style_101,
+  strftime('%d/%m/%Y', '2026-12-26')          AS style_103,
+  strftime('%Y%m%d',   '2026-12-26')          AS style_112;`} />
+
+Each column matches its corresponding style code's documented output
+exactly — only the mechanism (named function vs. numbered style) differs
+between the two engines.
+
+## CONVERT vs. FORMAT: the practical tradeoff
+
+`CONVERT` with a style code is fast (no CLR dependency) but limited to
+the documented list — there's no code for, say, `"Dec 26, 2026"` or a
+custom separator. [`FORMAT`](/docs/functions/format) can produce any
+pattern but costs meaningfully more per call. For a handful of rows in a
+report, reach for whichever reads more clearly in the code; across a
+large result set, the style-code form is the one that won't show up in a
+profiler.
+
+<Related>
+- [FORMAT](/docs/functions/format) — the flexible, slower alternative using .NET format strings instead of numbered codes.
+- [Date conversion from character string](/fix/date-conversion-ambiguous-format) — why `101`/`103`-style ambiguous formats are risky for anything parsed back into a date.
+- [DATEPART](/docs/functions/datepart) — another date behavior that depends on a session setting, same underlying caution.
+</Related>

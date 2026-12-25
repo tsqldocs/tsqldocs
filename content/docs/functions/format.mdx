@@ -1,0 +1,90 @@
+---
+title: FORMAT
+description: Locale-aware, flexible, and the slowest way to turn a number or date into a string — and in this playground specifically, it runs without erroring while quietly doing the wrong thing.
+---
+
+## Syntax
+
+```sql
+FORMAT(value, format_string [, culture])
+```
+
+<AnnotatedCode code={`FORMAT(amount{{1}}, 'N2'{{2}}, 'en-US'{{3}})`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `value` — the number, date, or time to format.
+  </Annotation>
+  <Annotation n={2}>
+    `format_string` — a .NET format string, not a T-SQL style code.
+    `'N2'` is "number, 2 decimal places, thousands separator";
+    `'yyyy-MM-dd'` is a custom date pattern.
+  </Annotation>
+  <Annotation n={3}>
+    `culture` — optional. Changes decimal separators, date ordering, and
+    currency symbols to match a specific locale (e.g. `'de-DE'` uses `,`
+    as the decimal separator).
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`FORMAT` applies a .NET-style format string to a value, with full control
+over thousands separators, decimal places, custom date patterns, and
+locale — genuinely more flexible than `CONVERT`'s fixed set of numbered
+style codes (see [CONVERT style codes](/docs/functions/convert-styles)
+for that alternative).
+
+```sql
+SELECT FORMAT(1234.5, 'N2');        -- '1,234.50'
+SELECT FORMAT(GETDATE(), 'yyyy-MM-dd'); -- '2026-12-26'
+```
+
+## The cost of that flexibility: it's slow
+
+`FORMAT` depends on the .NET CLR being loaded into the SQL Server
+process — every call pays that cost. Independent benchmarks put it
+anywhere from roughly 2-4x slower than the equivalent `CONVERT` call to
+over an order of magnitude slower for heavier formatting, and Microsoft's
+own documentation positions `FORMAT` specifically for locale-aware
+formatting, recommending `CAST`/`CONVERT` for everything else. On a
+handful of rows in a report query, this doesn't matter. Called once per
+row across a large result set, it reliably shows up in a profiler.
+
+## Can't demonstrate this in the playground — worse, it doesn't even error
+
+This is the interesting part. SQLite has no `FORMAT` built for T-SQL's
+purpose, but it does have a function literally named `format` — a direct
+alias for `printf`. Calling `FORMAT(value, 'N2')` here doesn't fail; it
+silently runs as `printf(1234.5, 'N2')`, treating `1234.5` as the format
+string and `'N2'` as an unused argument:
+
+<SqlRunner query={`SELECT FORMAT(1234.5, 'N2') AS wrong_result;`} />
+
+That returns `'1234.5'` — unformatted, the `'N2'` argument completely
+ignored, and no error raised at all. Unlike most of the "doesn't exist in
+this sandbox" cases on this site, this one doesn't fail loud; it runs and
+returns something plausible-looking that just isn't what `FORMAT` would
+actually produce.
+
+## A genuine portable equivalent: SQLite's real printf()
+
+SQLite's own `printf()` (the function `format` is secretly aliasing)
+supports a comma flag for thousands separators, which happens to
+reproduce `FORMAT(value, 'N2')`'s output exactly once it's called
+correctly:
+
+<SqlRunner query={`SELECT printf('%,.2f', 1234.5) AS correct_equivalent;`} />
+
+For dates, `strftime()` covers the common cases:
+
+<SqlRunner query={`SELECT strftime('%Y-%m-%d', '2026-12-26') AS iso_date;`} />
+
+Both match real T-SQL's `FORMAT` output for these inputs — the difference
+is entirely in argument order and function name, not in what's
+achievable.
+
+<Related>
+- [CONVERT style codes](/docs/functions/convert-styles) — the faster, less flexible alternative: a fixed set of numbered date/time formats.
+- [TRY_CONVERT](/docs/functions/try_convert) — general type conversion; reach for this instead of `FORMAT` when locale-aware output isn't actually the goal.
+</Related>

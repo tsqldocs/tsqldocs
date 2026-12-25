@@ -22,6 +22,8 @@
     "---Conversion---",
     "try_convert",
     "isnumeric",
+    "convert-styles",
+    "format",
     "---Text---",
     "strings",
     "charindex",
