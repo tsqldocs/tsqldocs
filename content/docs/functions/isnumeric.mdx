@@ -1,0 +1,75 @@
+---
+title: ISNUMERIC
+description: Returns 1 for plenty of strings that can't actually be converted to a number — it checks "numeric in some type," not "convertible to the type you're about to use."
+---
+
+## Syntax
+
+```sql
+ISNUMERIC(expression)
+```
+
+<AnnotatedCode code={`ISNUMERIC(expression{{1}})`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `expression` — any value. Returns `1` if it could be interpreted as
+    **any** SQL Server numeric type (`int`, `decimal`, `float`, `money`,
+    and others), `0` otherwise.
+  </Annotation>
+</AnnotationList>
+
+## What it was supposed to do, and why it doesn't
+
+`ISNUMERIC` is meant to answer "is this safe to convert to a number
+before I `CAST` it?" The problem is it checks against the entire family
+of numeric types at once — if a string is valid for *any* of them
+(`money` accepts currency symbols, `float` accepts scientific notation),
+`ISNUMERIC` returns `1`, even when the specific conversion the caller is
+about to run would fail.
+
+## Documented cases where it says yes and the conversion still fails
+
+- **`ISNUMERIC('$')`** returns `1` — a bare currency symbol is valid as
+  `money`. `CAST('$' AS INT)` still fails: `Conversion failed when
+  converting the varchar value '$' to data type int.`
+- **`ISNUMERIC('.')`** returns `1` — a lone decimal point is accepted as
+  a numeric literal shape. `CAST('.' AS INT)` fails the same way.
+- **`ISNUMERIC('1e5')`** returns `1` — valid scientific notation for
+  `float`. `CAST('1e5' AS INT)` fails, because `int` doesn't accept
+  exponent notation even though the value (`100000`) would fit.
+
+In every case, `ISNUMERIC` answered the question "is this numeric-ish
+for *some* type," not "will *my* conversion succeed" — and those are
+different questions whose answers can disagree in either direction.
+
+## The actual fix: TRY_CONVERT or TRY_CAST, not a pre-check
+
+Since SQL Server 2012, the straightforward fix is to skip the
+check-then-convert pattern entirely — attempt the real conversion
+directly and let it tell you whether it worked:
+
+```sql
+SELECT TRY_CONVERT(INT, '$');   -- NULL, not an error, and not "1 but actually no"
+SELECT TRY_CONVERT(INT, '123'); -- 123
+```
+
+One function call replaces "check if it's numeric, then convert, and
+hope the check was asking the right question." See
+[TRY_CONVERT](/docs/functions/try_convert) for the full behavior,
+including where it still raises a hard error instead of returning `NULL`.
+
+## Can't demonstrate this in the playground
+
+SQLite has no `ISNUMERIC`, and its own `CAST` never raises a conversion
+error at all (see [TRY_CONVERT](/docs/functions/try_convert) for why that
+makes `TRY_CONVERT` itself hard to demonstrate here too) — so neither
+side of this comparison is runnable against this sandbox. The three
+`ISNUMERIC`/`CAST` pairs above are documented, reproducible behavior
+against a real SQL Server instance, not something this page is asserting
+without a source.
+
+<Related>
+- [TRY_CONVERT](/docs/functions/try_convert) — the direct replacement: validate and convert in one call, for the exact target type being used.
+- [CAST / CONVERT failure](/fix/cast-conversion-failure) — what actually happens when a conversion `ISNUMERIC` approved still fails.
+</Related>

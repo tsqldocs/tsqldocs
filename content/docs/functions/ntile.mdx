@@ -1,0 +1,82 @@
+---
+title: NTILE
+description: Split rows into N roughly-equal buckets — "roughly" because when the row count doesn't divide evenly, the earliest buckets silently get one extra row each.
+---
+
+## Syntax
+
+```sql
+NTILE(integer_expression) OVER (
+  [PARTITION BY partition_expression, ...]
+  ORDER BY sort_expression [ASC | DESC], ...
+)
+```
+
+<AnnotatedCode code={`NTILE(3{{1}}) OVER (
+  PARTITION BY category_id{{2}}
+  ORDER BY sales DESC{{3}}
+)`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `integer_expression` — how many buckets to split the rows into.
+  </Annotation>
+  <Annotation n={2}>
+    `PARTITION BY` — optional. Buckets restart at `1` for each partition,
+    independently.
+  </Annotation>
+  <Annotation n={3}>
+    `ORDER BY` — required. Rows are bucketed in this order; which bucket a
+    row lands in depends entirely on its rank under this ordering.
+  </Annotation>
+</AnnotationList>
+
+## What it does
+
+`NTILE(n)` assigns each row a bucket number from `1` to `n`, splitting the
+ordered rows into `n` groups of as-equal-as-possible size.
+
+<SqlRunner query={`SELECT product_name, sales,
+  NTILE(3) OVER (ORDER BY sales DESC) AS bucket
+FROM product_sales
+ORDER BY sales DESC;`} />
+
+6 rows into 3 buckets divides evenly: 2 rows each.
+
+## The part that isn't obvious: uneven splits favor the earliest buckets
+
+When the row count doesn't divide evenly by `n`, the leftover rows don't
+get spread out or dropped — they're added one at a time to the
+**earliest** buckets, so the first few buckets end up one row larger than
+the rest:
+
+<SqlRunner query={`SELECT product_name, sales,
+  NTILE(4) OVER (ORDER BY sales DESC) AS bucket
+FROM product_sales
+ORDER BY sales DESC;`} />
+
+6 rows into 4 buckets can't split evenly (6 ÷ 4 = 1.5) — bucket 1 and
+bucket 2 get 2 rows each, buckets 3 and 4 get 1 row each. This is
+deterministic, not random, but it means "the top quartile" via `NTILE(4)`
+isn't always exactly a quarter of the rows — it's whichever bucket size
+the leftover-row rule happened to produce.
+
+## Ties don't get special treatment
+
+Unlike `RANK`/`DENSE_RANK`, `NTILE` doesn't look at whether two rows are
+tied under `ORDER BY` — it only cares about row position. Two rows with
+the identical sort value can land in different buckets if the row count
+forces a split between them, exactly like `ROW_NUMBER`'s arbitrary
+tiebreaking. Add an explicit tiebreaker column to `ORDER BY` if which
+specific row lands in which bucket, among ties, actually matters.
+
+<Related>
+- [ROW_NUMBER](/docs/functions/row_number) — the same "needs a stable ORDER BY to avoid arbitrary tiebreaking" caveat applies here too.
+- [RANK / DENSE_RANK](/docs/functions/rank) — rank by value with ties grouped together; use these instead of `NTILE` when "how many rows beat this one" matters more than "which quartile is this row in."
+</Related>
+
+## Safety checklist
+
+- don't assume every bucket is exactly `row_count / n` rows — the first buckets can be one row larger
+- add a tiebreaker to `ORDER BY` if which row lands in which bucket matters at the boundary
+- use `PARTITION BY` when bucketing should restart per group, not across the whole result
