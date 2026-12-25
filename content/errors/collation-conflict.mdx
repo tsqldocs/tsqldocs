@@ -1,0 +1,89 @@
+---
+title: '"Cannot resolve the collation conflict" (Msg 468)'
+description: Two text columns being compared don't agree on how to sort or compare characters — SQL Server refuses to guess which one wins. Most often shows up the moment a temp table gets joined to a real one.
+date: "2026-12-25"
+engines: ["SQL Server"]
+tags: ["troubleshooting", "type-coercion"]
+---
+
+- **SQL Server:** `Msg 468, Level 16, State 9` followed by
+  `Cannot resolve the collation conflict between "Latin1_General_CI_AS"
+  and "SQL_Latin1_General_CP1_CI_AS" in the equal to operation.`
+
+Every `char`/`varchar`/`nchar`/`nvarchar` column has a **collation** — the
+rules for how characters sort and compare (case sensitivity, accent
+sensitivity, which code page). Two columns can hold identical-looking
+text and still disagree on whether `'é'` sorts next to `'e'`, or whether
+`'ABC'` equals `'abc'`. When a comparison needs both sides to agree and
+they don't, SQL Server refuses to pick a side for you.
+
+## The most common trigger: a temp table joined to a real one
+
+`#temp` tables get their collation from `tempdb`'s default, not from the
+database the rest of the query runs against. If the database was created
+with a different collation than the server default — common after a
+migration, a restore from another server, or a database that was
+deliberately set up with a different collation — any join between a real
+table and a `#temp` table can hit this:
+
+```sql
+CREATE TABLE #staging (code VARCHAR(10));
+INSERT INTO #staging VALUES ('ABC123');
+
+SELECT c.name, s.code
+FROM customers c
+JOIN #staging s ON c.code = s.code;
+-- Msg 468 if customers.code's collation differs from tempdb's default
+```
+
+Nothing about the data is wrong here — both columns hold ordinary text.
+The conflict is purely about which collation's comparison rules apply,
+and SQL Server won't silently pick one.
+
+## The fix: force one side explicitly with COLLATE
+
+Add `COLLATE DATABASE_DEFAULT` (matches whatever collation the current
+database uses) or a specific collation name to one side of the
+comparison:
+
+```sql
+SELECT c.name, s.code
+FROM customers c
+JOIN #staging s ON c.code = s.code COLLATE DATABASE_DEFAULT;
+```
+
+This settles the ambiguity for that one comparison without having to
+change either column's actual declared collation.
+
+## A more permanent fix: declare the temp table's collation up front
+
+If this keeps happening with the same temp tables, declare the column
+with a matching collation at creation time instead of patching every
+query that joins against it:
+
+```sql
+CREATE TABLE #staging (code VARCHAR(10) COLLATE DATABASE_DEFAULT);
+```
+
+## What SQLite does instead: no conflict is possible
+
+SQLite's collation model is much simpler — a handful of built-in
+sequences (`BINARY`, `NOCASE`, `RTRIM`), chosen per-column or per-query,
+with no server-wide or database-wide default to drift out of sync. A
+comparison between two differently-collated columns never raises an
+error; SQLite just applies a fixed precedence rule and moves on:
+
+<SqlRunner query={`CREATE TABLE a (code TEXT COLLATE NOCASE);
+CREATE TABLE b (code TEXT COLLATE BINARY);
+INSERT INTO a VALUES ('ABC');
+INSERT INTO b VALUES ('abc');
+SELECT a.code, b.code FROM a JOIN b ON a.code = b.code;`} />
+
+The join succeeds and returns a row — no `Msg 468` equivalent exists here,
+because there's no notion of two collations being *incompatible*, only a
+rule for which one applies when they differ.
+
+<Related>
+- [Comparing incompatible types](/fix/comparing-incompatible-types) — a related category of "this comparison looks fine but isn't," one level up from collation.
+- [Ambiguous column name](/fix/ambiguous-column-name) — another join-time error that only shows up once two tables are involved.
+</Related>

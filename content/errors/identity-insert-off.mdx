@@ -1,0 +1,98 @@
+---
+title: '"Cannot insert explicit value for identity column" (Msg 544)'
+description: SQL Server refuses explicit values into an IDENTITY column by default — a deliberate session-level flag has to be flipped on first, for exactly one table at a time.
+date: "2026-12-25"
+engines: ["SQL Server"]
+tags: ["troubleshooting", "constraints"]
+---
+
+- **SQL Server:** `Msg 544, Level 16, State 1` followed by
+  `Cannot insert explicit value for identity column in table 'orders'
+  when IDENTITY_INSERT is set to OFF.`
+
+An `IDENTITY` column exists specifically so the engine generates the
+value — by default, SQL Server won't let an `INSERT` override that, even
+when the column is explicitly named in the column list:
+
+```sql
+INSERT INTO orders (order_id, customer_id, amount)
+VALUES (9999, 1, 50.00);
+-- Msg 544 — order_id is IDENTITY, and IDENTITY_INSERT is OFF by default
+```
+
+## The fix: SET IDENTITY_INSERT ON, for that one table, then back off
+
+```sql
+SET IDENTITY_INSERT orders ON;
+
+INSERT INTO orders (order_id, customer_id, amount)
+VALUES (9999, 1, 50.00);
+
+SET IDENTITY_INSERT orders OFF;
+```
+
+This is a genuine session-level setting, not a permission or a one-time
+override — and SQL Server only allows **one table per session** to have
+it on at any given moment. Trying to turn it on for a second table while
+it's still on for the first raises its own error rather than silently
+switching.
+
+## A related, easily-confused message: Msg 8101
+
+If the `INSERT` leaves out the column list entirely instead of naming
+`order_id` explicitly, the error is a different number with similar
+wording:
+
+```sql
+INSERT INTO orders VALUES (9999, 1, '2026-12-25', 50.00, 'paid', NULL);
+-- Msg 8101: An explicit value for the identity column in table 'orders'
+-- can only be specified when a column list is used and IDENTITY_INSERT is ON
+```
+
+Both resolve the same way — a column list naming every column being
+supplied, plus `IDENTITY_INSERT ON` — but the message (and the fix a
+search turns up) differs depending on whether a column list was present.
+
+## The side effect worth knowing: it moves the high-water mark
+
+Inserting an explicit value higher than the column's current maximum
+doesn't just succeed once — every **auto-generated** value after that
+continues counting up from the new high-water mark, not from where it
+would have been otherwise:
+
+```sql
+SET IDENTITY_INSERT orders ON;
+INSERT INTO orders (order_id, customer_id, amount) VALUES (9999, 1, 50.00);
+SET IDENTITY_INSERT orders OFF;
+
+INSERT INTO orders (customer_id, amount) VALUES (2, 75.00);
+-- this row's order_id is 10000, not "the next number after the real sequence"
+```
+
+This is rarely a surprise in a one-off data fix, but it's worth knowing
+before backfilling historical rows with specific old IDs into a table
+that's still actively getting new ones.
+
+## What SQLite does instead: no restriction, no flag to flip
+
+SQLite's `INTEGER PRIMARY KEY` auto-increment column has no equivalent
+restriction at all — an explicit value is simply accepted, every time,
+with no session setting required:
+
+<SqlRunner query={`CREATE TABLE widgets (widget_id INTEGER PRIMARY KEY, name TEXT);
+INSERT INTO widgets VALUES (1, 'a'), (2, 'b');
+INSERT INTO widgets (widget_id, name) VALUES (50, 'explicit');
+SELECT * FROM widgets;`} />
+
+And the same high-water-mark behavior happens automatically, with
+nothing to turn on or off first:
+
+<SqlRunner query={`INSERT INTO widgets (name) VALUES ('next');
+SELECT * FROM widgets ORDER BY widget_id;`} />
+
+The new row gets `51` — one past the explicit `50` — exactly the same
+mechanic T-SQL's `IDENTITY` uses, just without a gate in front of it.
+
+<Related>
+- [@@IDENTITY vs SCOPE_IDENTITY vs IDENT_CURRENT](/blog/identity-scope-identity-ident-current) — the other common IDENTITY-column confusion, about reading a generated value back rather than supplying one.
+</Related>
