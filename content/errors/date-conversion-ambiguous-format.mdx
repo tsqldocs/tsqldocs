@@ -1,0 +1,86 @@
+---
+title: '"Conversion failed when converting date and/or time from character string" (Msg 241)'
+description: A date literal's meaning depends on a session setting most people never touch — which means the dangerous version of this isn't the error at all, it's the string that silently parses as the wrong date instead.
+date: "2026-12-25"
+engines: ["SQL Server"]
+tags: ["type-coercion", "troubleshooting"]
+---
+
+- **SQL Server:** `Msg 241, Level 16, State 1` followed by
+  `Conversion failed when converting date and/or time from character string.`
+
+This is specific to T-SQL's date-literal parsing rules. Most engines
+require an unambiguous format (ISO `YYYY-MM-DD`) or an explicit format
+string; T-SQL instead has a session setting, `DATEFORMAT`, that decides
+how an ambiguous string like `'02/03/2026'` gets read.
+
+## What actually controls this: SET DATEFORMAT
+
+`DATEFORMAT` sets the order T-SQL expects day, month, and year in for
+non-ISO date strings — `mdy` (month/day/year) is the U.S. English
+default. Under that default, `'02/03/2026'` means February 3rd. Switch
+the session to `dmy` and the exact same string means March 2nd instead —
+same characters, same server, same column, different date, because a
+setting most code never explicitly touches changed underneath it.
+
+```sql
+SET DATEFORMAT dmy;
+SELECT CAST('02/13/2026' AS DATE);
+-- Msg 241 — 13 isn't a valid month, and dmy reads '13' as the month here
+```
+
+## Why Msg 241 is the *safe* outcome, not the dangerous one
+
+The error only fires when the resulting day/month combination is
+impossible under whatever order is active — `13` can't be a month, so
+`dmy` parsing of `'02/13/2026'` fails loudly. The actual danger case is
+the one that **doesn't** error at all: any string where both halves are
+`12` or under parses successfully under either order, just as two
+different dates:
+
+```sql
+SET DATEFORMAT mdy;
+SELECT CAST('02/03/2026' AS DATE);  -- February 3rd — no error, no warning
+
+SET DATEFORMAT dmy;
+SELECT CAST('02/03/2026' AS DATE);  -- March 2nd — also no error, also no warning
+```
+
+Nothing here raises Msg 241 or anything else — both calls succeed and
+return a plausible-looking date. The only way to know which one actually
+ran is knowing what `DATEFORMAT` was in effect, which depends on session
+language settings, connection string options, or an explicit `SET`
+statement that may be nowhere near the query that uses the value.
+
+## The actual fix: ISO 8601, not a specific DATEFORMAT
+
+`YYYY-MM-DD` (and the full `YYYY-MM-DDThh:mm:ss`) is interpreted the same
+way **regardless** of `DATEFORMAT` or language setting — it's one of a
+small set of formats SQL Server treats as unambiguous on its own terms:
+
+```sql
+SELECT CAST('2026-02-03' AS DATE);  -- always February 3rd, every session, every setting
+```
+
+Formatting date literals this way at the source — in application code,
+imports, and generated SQL — removes the entire category of problem
+instead of trying to keep every session's `DATEFORMAT` consistent.
+
+## What SQLite does instead: never guesses at all
+
+SQLite's date functions only recognize ISO-style input. A non-ISO string
+isn't parsed under some default order — it's simply not recognized, and
+the function returns `NULL` rather than attempting either interpretation:
+
+<SqlRunner query={`SELECT date('02/03/2026') AS ambiguous_format,
+  date('2026-02-03') AS iso_format;`} />
+
+`ambiguous_format` comes back `NULL` — SQLite refuses to guess which date
+was meant, where T-SQL's `DATEFORMAT`-driven parsing would have
+confidently returned one specific answer (right or wrong) instead of
+admitting the string was ambiguous.
+
+<Related>
+- [CAST / CONVERT failure](/fix/cast-conversion-failure) — the broader family of conversion errors this belongs to.
+- [DATEPART](/docs/functions/datepart) — another date behavior that quietly depends on a session setting (`@@DATEFIRST`), same underlying lesson.
+</Related>
