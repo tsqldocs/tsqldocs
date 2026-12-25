@@ -1,0 +1,82 @@
+---
+title: '"Could not drop object" because it is referenced by a FOREIGN KEY constraint (Msg 3726)'
+description: SQL Server blocks the DROP the moment a foreign key constraint exists — before it even looks at whether the referencing table has any rows in it.
+date: "2026-12-25"
+engines: ["SQL Server"]
+tags: ["constraints", "ddl"]
+---
+
+- **SQL Server:** `Msg 3726, Level 16, State 1` followed by
+  `Could not drop object 'customers' because it is referenced by a
+  FOREIGN KEY constraint.`
+
+This is a different situation from a `DELETE` being blocked by a foreign
+key — that's about a specific *row* another row still points at. This one
+is schema-level: the `FOREIGN KEY` constraint itself still exists,
+whether or not the referencing table currently has any rows in it at
+all.
+
+```sql
+CREATE TABLE customers (customer_id INT PRIMARY KEY);
+CREATE TABLE orders (
+  order_id INT PRIMARY KEY,
+  customer_id INT REFERENCES customers(customer_id)
+);
+
+DROP TABLE customers;
+-- Msg 3726 — even if `orders` is completely empty right now
+```
+
+## The fix: drop the constraint (or the child table) first
+
+```sql
+ALTER TABLE orders DROP CONSTRAINT FK_orders_customers;
+DROP TABLE customers;
+```
+
+If the constraint's actual name isn't known, `sys.foreign_keys` finds it:
+
+```sql
+SELECT fk.name AS constraint_name, OBJECT_NAME(fk.parent_object_id) AS child_table
+FROM sys.foreign_keys fk
+WHERE fk.referenced_object_id = OBJECT_ID('customers');
+```
+
+If the child table is also being removed as part of the same cleanup,
+dropping it before the parent sidesteps the constraint entirely — there's
+nothing left pointing at `customers` by the time its own `DROP TABLE`
+runs.
+
+## What SQLite does instead: it only checks for actual rows, not the constraint's existence
+
+This is the interesting part to verify directly, because the two engines
+disagree on what actually triggers the block. With `PRAGMA foreign_keys`
+enabled, SQLite **does** refuse to drop a referenced parent table — but
+only when the referencing table currently holds a row that points at it:
+
+<SqlRunner query={`PRAGMA foreign_keys = ON;
+CREATE TABLE scratch_parent (id INTEGER PRIMARY KEY);
+CREATE TABLE scratch_child (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES scratch_parent(id));
+INSERT INTO scratch_parent VALUES (1);
+INSERT INTO scratch_child VALUES (1, 1);
+DROP TABLE scratch_parent;`} />
+
+That fails with `FOREIGN KEY constraint failed` — so far, the same
+outcome as SQL Server. But with the child table left **empty**, the
+identical schema allows the drop:
+
+<SqlRunner query={`PRAGMA foreign_keys = ON;
+CREATE TABLE scratch_parent2 (id INTEGER PRIMARY KEY);
+CREATE TABLE scratch_child2 (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES scratch_parent2(id));
+INSERT INTO scratch_parent2 VALUES (1);
+DROP TABLE scratch_parent2;
+SELECT 'dropped successfully' AS result;`} />
+
+No error — SQLite checks whether a row *currently* violates the
+constraint, not whether the constraint exists in the schema at all. SQL
+Server's Msg 3726 fires regardless of data; it's purely "this constraint
+is still declared," full stop.
+
+<Related>
+- [Foreign key constraint fails](/fix/foreign-key-constraint-fails) — the row-level version of this: a specific `INSERT`/`UPDATE`/`DELETE` blocked by actual data, not the schema-level block covered here.
+</Related>
