@@ -50,6 +50,23 @@ ORDER BY amount DESC;`} />
 down; see the gap below for why this sandbox can't show the real function
 directly.)
 
+## Exact halves round away from zero
+
+When a decimal value sits exactly halfway, `ROUND` moves it away from zero.
+Negative values follow the same rule, so a refund mirrors its charge:
+
+```sql
+SELECT ROUND(63.825, 2);   --  63.830
+SELECT ROUND(-63.825, 2);  -- -63.830
+```
+
+.NET does something different by default. [`Math.Round`](https://learn.microsoft.com/dotnet/api/system.math.round)
+sends an exact half to the nearest even digit, so `Math.Round(63.825m, 2)`
+returns `63.82`. If your application and your T-SQL round the same amounts,
+pass `MidpointRounding.AwayFromZero` in C#, or totals can differ by a cent.
+[This rounding calculator](https://quorumproof.com/tools/dotnet-bankers-rounding-tester/)
+shows both results for an amount and tax rate.
+
 ## Can't demonstrate the real function in the playground
 
 SQLite's own `ROUND` only accepts **one or two** arguments — a value, and
