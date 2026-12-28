@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
+import { HeroFlow } from '@/components/hero-flow';
 import { gitConfig } from '@/lib/shared';
 
 const columns: { heading: string; links: { label: string; href: string; external?: boolean }[] }[] = [
@@ -88,26 +89,35 @@ export function SiteFooter() {
         ))}
       </div>
 
-      <div className="mx-auto grid w-full max-w-6xl gap-x-10 gap-y-4 border-t border-fd-border px-6 py-8 text-sm sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <p className="text-xs font-medium uppercase tracking-[0.1em] text-fd-muted-foreground">More docs</p>
-        <ul className="contents">
-          {moreDocs.map((site) => (
-            <li key={site.href}>
-              <a href={site.href} className="text-fd-foreground/80 transition hover:text-fd-primary">
-                {site.label}
-              </a>
-              <span className="block text-xs text-fd-muted-foreground">{site.blurb}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="border-t border-fd-border">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-6 py-5 text-xs text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} tsqldocs.com — an independent project.</p>
-          <p>
-            Not affiliated with Oracle, PostgreSQL, MySQL, or Microsoft. Engine names are
-            trademarks of their respective owners.
-          </p>
+      <div className="relative overflow-hidden border-t border-fd-border">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-40 [mask-image:linear-gradient(to_bottom,transparent,black_35%)]"
+        >
+          <HeroFlow />
+        </div>
+
+        <div className="relative mx-auto grid w-full max-w-6xl gap-x-10 gap-y-4 px-6 py-8 text-sm sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <p className="text-xs font-medium uppercase tracking-[0.1em] text-fd-muted-foreground">More docs</p>
+          <ul className="contents">
+            {moreDocs.map((site) => (
+              <li key={site.href}>
+                <a href={site.href} className="text-fd-foreground/80 transition hover:text-fd-primary">
+                  {site.label}
+                </a>
+                <span className="block text-xs text-fd-muted-foreground">{site.blurb}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="relative border-t border-fd-border">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-6 py-5 text-xs text-fd-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <p>&copy; {new Date().getFullYear()} tsqldocs.com — an independent project.</p>
+            <p>
+              Not affiliated with Oracle, PostgreSQL, MySQL, or Microsoft. Engine names are
+              trademarks of their respective owners.
+            </p>
+          </div>
         </div>
       </div>
     </footer>
