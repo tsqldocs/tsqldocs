@@ -1,0 +1,105 @@
+---
+title: '"may cause cycles or multiple cascade paths" (Msg 1785)'
+description: SQL Server refuses to create a FOREIGN KEY with a cascading action the moment it spots a second route to the same table — whether or not that route could ever actually conflict.
+date: "2026-12-28"
+engines: ["SQL Server"]
+tags: ["constraints", "ddl"]
+---
+
+- **SQL Server:** `Msg 1785, Level 16, State 0` —
+  `Introducing FOREIGN KEY constraint 'FK_name' on table 'child' may cause
+  cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON
+  UPDATE NO ACTION, or modify other FOREIGN KEY constraints.`
+
+This shows up the moment a table can be reached from another table by
+**two different cascading routes** — a classic shape is a parent, a
+child, and a grandchild where the grandchild references both the parent
+and the child directly:
+
+```sql
+CREATE TABLE departments (dept_id INT PRIMARY KEY);
+
+CREATE TABLE employees (
+  emp_id  INT PRIMARY KEY,
+  dept_id INT REFERENCES departments(dept_id) ON DELETE CASCADE
+);
+
+CREATE TABLE projects (
+  project_id  INT PRIMARY KEY,
+  dept_id     INT REFERENCES departments(dept_id) ON DELETE CASCADE,
+  lead_emp_id INT REFERENCES employees(emp_id)   ON DELETE CASCADE
+);
+-- Msg 1785 on the second FOREIGN KEY in `projects`
+```
+
+Deleting a department could cascade into `projects` two ways at once —
+directly via `projects.dept_id`, and indirectly via
+`employees` → `projects.lead_emp_id`. SQL Server won't create the
+constraint at all, even though both paths here would actually delete the
+same rows and never conflict.
+
+## The cause: SQL Server counts paths, it doesn't prove a conflict exists
+
+SQL Server's check is structural, not a real analysis of whether the two
+cascade paths could ever disagree. It sees more than one `ON DELETE
+CASCADE` / `ON UPDATE CASCADE` route into the same table and refuses, on
+the assumption that *some* schema shaped this way really would conflict
+— without checking whether this particular one does. The same error
+fires for a genuinely self-referencing case too, like an `employees`
+table whose `manager_id` cascades back into itself.
+
+## The fix: break one of the paths
+
+```sql
+CREATE TABLE projects (
+  project_id  INT PRIMARY KEY,
+  dept_id     INT REFERENCES departments(dept_id) ON DELETE NO ACTION,
+  lead_emp_id INT REFERENCES employees(emp_id)   ON DELETE CASCADE
+);
+```
+
+`NO ACTION` (SQL Server's default when no `ON DELETE` clause is given at
+all) on one of the two paths lets the constraint get created. If the
+cascade behavior on the `NO ACTION` side is actually needed, it has to be
+reimplemented by hand — a trigger, or an application-level delete that
+walks the dependent tables in order — since the database won't do it
+automatically anymore.
+
+## What SQLite does instead: nothing. It allows multiple cascade paths and runs them all
+
+<SqlRunner query={`PRAGMA foreign_keys = ON;
+CREATE TABLE scratch_dept (dept_id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE scratch_emp (
+  emp_id INTEGER PRIMARY KEY,
+  dept_id INTEGER REFERENCES scratch_dept(dept_id) ON DELETE CASCADE,
+  name TEXT
+);
+CREATE TABLE scratch_project (
+  project_id INTEGER PRIMARY KEY,
+  dept_id INTEGER REFERENCES scratch_dept(dept_id) ON DELETE CASCADE,
+  lead_emp_id INTEGER REFERENCES scratch_emp(emp_id) ON DELETE CASCADE,
+  name TEXT
+);
+SELECT 'schema created with zero error' AS result;`} />
+
+That's the exact shape SQL Server refuses — two cascade routes from
+`scratch_dept` down to `scratch_project` — and SQLite creates it without
+complaint. Exercising it confirms the cascade actually runs correctly
+through both paths at once:
+
+<SqlRunner query={`INSERT INTO scratch_dept VALUES (1, 'Eng');
+INSERT INTO scratch_emp VALUES (1, 1, 'Alice');
+INSERT INTO scratch_project VALUES (1, 1, 1, 'Widget');
+DELETE FROM scratch_dept WHERE dept_id = 1;
+SELECT * FROM scratch_project;`} />
+
+Deleting the department cascades `scratch_project`'s row away cleanly —
+no conflict, no leftover row, no error. SQLite's foreign key enforcement
+only ever reacts to the data actually being changed; it was never going
+to notice "two routes exist" as a schema-level problem the way SQL
+Server's DDL-time check does.
+
+<Related>
+- [DROP TABLE blocked by FOREIGN KEY reference](/fix/drop-table-foreign-key-reference) — a different schema-level FK check with the same "SQL Server looks at the schema, SQLite looks at the data" shape.
+- [Foreign key constraint fails](/fix/foreign-key-constraint-fails) — the row-level version, blocked by actual data rather than by schema shape.
+</Related>

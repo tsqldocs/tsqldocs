@@ -1,0 +1,92 @@
+---
+title: ISNULL
+description: SQL Server's two-argument NULL replacement — not portable, and not a drop-in match for COALESCE despite looking like one.
+---
+
+## Syntax
+
+```sql
+ISNULL(check_expression, replacement_value)
+```
+
+<AnnotatedCode code={`SELECT order_id,
+  ISNULL(cancelled_at{{1}}, 'not cancelled'{{2}}) AS cancelled_display
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `check_expression` — returned as-is whenever it isn't `NULL`.
+  </Annotation>
+  <Annotation n={2}>
+    `replacement_value` — substituted only when `check_expression` is `NULL`.
+    Unlike `COALESCE`, there's no third argument to fall back to.
+  </Annotation>
+</AnnotationList>
+
+## It's not portable — SQLite doesn't have it
+
+`ISNULL` is a T-SQL-only function. It can't be called by that name in
+this playground — SQLite doesn't define it at all:
+
+<SqlRunner query={`SELECT ISNULL(cancelled_at, 'not cancelled') AS x FROM orders;`} />
+
+That's a syntax error, not a NULL-handling difference. SQLite's own
+two-argument equivalent is `IFNULL`, which behaves the same way:
+
+<SqlRunner query={`SELECT order_id, cancelled_at, IFNULL(cancelled_at, 'not cancelled') AS cancelled_display
+FROM orders
+ORDER BY order_id;`} />
+
+`COALESCE` also works natively in SQLite and in every other engine —
+it's the portable choice when you're not specifically relying on one of
+`ISNULL`'s SQL Server-specific behaviors below.
+
+## ISNULL vs COALESCE: they're not interchangeable
+
+They look like they do the same job, and for the common case — two
+arguments, same data type, no subqueries involved — they do. The real
+differences only show up at the edges:
+
+| | `ISNULL(a, b)` | `COALESCE(a, b, ...)` |
+| --- | --- | --- |
+| Standard | SQL Server proprietary | ANSI SQL standard |
+| Arguments | exactly 2 | 2 or more |
+| Result data type | type of `a` (the first argument) | highest-precedence type among all arguments |
+| Result nullability | always considered `NOT NULL`-able, if `b` is non-nullable | still considered nullable, even when every argument is non-null |
+| Evaluation | a function call — each argument evaluated once | expands internally to a `CASE` expression — arguments can be evaluated more than once |
+
+Two of those have real consequences:
+
+**Data type.** `ISNULL(10, GETDATE())` tries to convert `GETDATE()`'s
+result to `int` and fails, because `ISNULL` takes its result type from
+the *first* argument. `COALESCE(10, GETDATE())` follows normal data type
+precedence rules instead and picks a type that fits both.
+
+**Evaluating twice.** Because `COALESCE` is rewritten as a `CASE`
+expression, an argument that contains a subquery or a non-deterministic
+call (`NEWID()`, a scalar subquery against a table that can change
+between reads) can genuinely run **twice** for the same row. `ISNULL`,
+being an actual function, only evaluates each argument once. Microsoft's
+own documentation calls this out directly — if a `COALESCE` argument
+needs to only run once, use `ISNULL` instead, or move the expensive part
+into a subselect first.
+
+**Nullability** also matters somewhere non-obvious: computed columns.
+`ISNULL(x, 0)` as a computed column can be used in a `PRIMARY KEY`,
+because SQL Server considers its result not-nullable. The equivalent
+`COALESCE(x, 0)` computed column can't — SQL Server still treats
+`COALESCE`'s result as nullable even when it provably can't be `NULL`.
+
+## Which one to reach for
+
+- Default to `COALESCE` — it's the ANSI-standard spelling, it isn't
+  capped at two arguments, and it's the only one of the two that exists
+  outside SQL Server at all.
+- Reach for `ISNULL` specifically when an argument is expensive or
+  non-deterministic and you need the "evaluate once" guarantee, or when
+  you need a provably non-nullable computed column.
+
+<Related>
+- [COALESCE](/docs/functions/coalesce) — the portable, ANSI-standard version of this.
+- [NULLIF](/docs/functions/nullif) — the opposite job: turning a real value into NULL on purpose.
+</Related>

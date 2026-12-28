@@ -17,6 +17,7 @@
     "---Scalar---",
     "coalesce",
     "nullif",
+    "isnull",
     "---Logical---",
     "iif",
     "---Conversion---",
