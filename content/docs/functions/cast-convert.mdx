@@ -1,0 +1,96 @@
+---
+title: CAST / CONVERT
+description: The two basic ways to change a value's data type — CAST is the ANSI-standard spelling, CONVERT is T-SQL-only but adds a style-code argument CAST doesn't have.
+---
+
+## Syntax
+
+```sql
+CAST(expression AS data_type [(length)])
+CONVERT(data_type [(length)], expression [, style])
+```
+
+<AnnotatedCode code={`SELECT order_id,
+  CAST(amount{{1}} AS VARCHAR(20){{2}}) AS amount_text,
+  CONVERT(VARCHAR(20){{2}}, amount{{1}}) AS same_result
+FROM orders;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `amount` — the expression being converted. Same argument, same
+    position relative to its own function either way.
+  </Annotation>
+  <Annotation n={2}>
+    `VARCHAR(20)` — the target type. `CAST` takes it after the
+    expression with `AS`; `CONVERT` takes it first, as a plain argument.
+  </Annotation>
+</AnnotationList>
+
+Both lines above produce an identical result on real SQL Server — for
+the common case (no style code needed), `CAST` and `CONVERT` are
+genuinely interchangeable there.
+
+This sandbox can only run the `CAST` half directly — SQLite has no
+`CONVERT` function at all, in any argument order:
+
+<SqlRunner query={`SELECT order_id, CAST(amount AS VARCHAR(20)) AS amount_text
+FROM orders
+ORDER BY order_id;`} />
+
+## Why CONVERT exists at all: the style argument
+
+The only thing `CONVERT` can do that `CAST` can't is its optional third
+argument — a numeric style code, almost always used for formatting a
+date or number as text:
+
+```sql
+CONVERT(VARCHAR(10), order_date, 23)  -- yyyy-mm-dd, style 23
+```
+
+`CAST` has no equivalent slot. See
+[CONVERT style codes](/docs/functions/convert-styles) for the full
+reference table of which codes map to which formats, and
+[FORMAT](/docs/functions/format) for the more flexible — and much
+slower — alternative.
+
+- **Prefer `CAST`** when there's no style code involved — it's the
+  ANSI-standard spelling and reads the same way in every mainstream
+  engine.
+- **Reach for `CONVERT`** specifically when a style code is doing real
+  work.
+
+## The dangerous part: a failed CAST should error, and in SQLite it doesn't
+
+Real SQL Server treats an un-convertible string as a hard stop —
+`CAST('abc' AS INT)` raises `Msg 245, Conversion failed when converting
+the varchar value 'abc' to data type int.` That's the safe outcome: the
+query never returns a wrong number silently. SQLite's `CAST` makes no
+such promise — the same expression quietly becomes `0` instead:
+
+<SqlRunner query={`SELECT CAST('abc' AS INTEGER) AS result;`} />
+
+A query that relies on a bad `CAST` throwing to catch dirty data will
+pass silently here and fail loudly (correctly) against the real engine.
+[CAST/CONVERT failure](/fix/cast-conversion-failure) covers exactly how
+far SQLite's best-effort parsing goes — including the sharper case of a
+string that's *almost* numeric, like `'42abc'`.
+
+## A second silent divergence: CAST doesn't truncate length either
+
+`CAST('hello world' AS VARCHAR(3))` in real SQL Server quietly cuts the
+value down to `'hel'` — truncation on `CAST` (and on variable
+assignment) happens **without** raising `Msg 8152`, unlike inserting an
+oversized value into an actual `VARCHAR(3)` column, which does error.
+SQLite doesn't enforce a length limit on `CAST` at all, so the full
+string survives:
+
+<SqlRunner query={`SELECT CAST('hello world' AS VARCHAR(3)) AS result;`} />
+
+See [varchar length not enforced](/fix/varchar-length-not-enforced) for
+the column-level version of this same gap.
+
+<Related>
+- [TRY_CONVERT](/docs/functions/try_convert) — the explicitly-safe version: NULL instead of an error, instead of CAST's hard failure (on real SQL Server) or silent zero (in this sandbox).
+- [CONVERT style codes](/docs/functions/convert-styles) — the full reference for CONVERT's third argument.
+- [Cast/conversion failure](/fix/cast-conversion-failure) — what Msg 245 actually looks like, and how to fix the underlying data.
+</Related>

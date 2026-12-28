@@ -21,6 +21,7 @@
     "---Logical---",
     "iif",
     "---Conversion---",
+    "cast-convert",
     "try_convert",
     "isnumeric",
     "convert-styles",
