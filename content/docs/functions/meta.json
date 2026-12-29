@@ -32,6 +32,7 @@
     "len",
     "stuff",
     "string_split",
+    "quotename",
     "---Date & time---",
     "dates",
     "dateadd",

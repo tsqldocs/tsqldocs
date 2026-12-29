@@ -1,0 +1,95 @@
+---
+title: '"Cannot truncate table" because it is being referenced by a FOREIGN KEY constraint (Msg 4712)'
+description: TRUNCATE refuses the moment a FOREIGN KEY constraint exists, even against a completely empty referencing table — and disabling the constraint isn't enough to get around it, only dropping it.
+date: "2026-12-29"
+engines: ["SQL Server"]
+tags: ["constraints", "ddl"]
+---
+
+- **SQL Server:** `Msg 4712, Level 16, State 1` —
+  `Cannot truncate table 'customers' because it is being referenced by a
+  FOREIGN KEY constraint.`
+
+```sql
+CREATE TABLE customers (customer_id INT PRIMARY KEY);
+CREATE TABLE orders (
+  order_id INT PRIMARY KEY,
+  customer_id INT REFERENCES customers(customer_id)
+);
+
+TRUNCATE TABLE customers;
+-- Msg 4712 — even if `orders` has zero rows in it right now
+```
+
+This is the same shape as
+[DROP TABLE blocked by a FOREIGN KEY reference](/fix/drop-table-foreign-key-reference):
+the block fires because the constraint is **declared**, full stop — not
+because any row currently violates it. An empty `orders` table changes
+nothing.
+
+## Why TRUNCATE can't just fall back to checking row-by-row
+
+`DELETE` can afford to check every row it removes against every
+constraint, one at a time, which is exactly why `DELETE FROM customers`
+on this same schema works fine with an empty `orders` table and fails
+correctly with a populated one. `TRUNCATE` doesn't do row-by-row
+anything — it's a minimally-logged deallocation of the table's storage
+pages, which is also why it's fast and why it resets `IDENTITY`. SQL
+Server has no cheap way to honor a `FOREIGN KEY` constraint while
+deallocating storage wholesale, so instead of attempting it, it refuses
+outright the moment the constraint exists at all.
+
+## Two things that don't fix it
+
+**Disabling the constraint isn't enough.**
+`ALTER TABLE orders NOCHECK CONSTRAINT ALL` stops the constraint from
+being *enforced* on new data, but `TRUNCATE` still sees that it's
+*declared* and still refuses. The constraint has to be dropped outright,
+not just switched off.
+
+**A self-referencing FK is the one specific exception.** If the only
+`FOREIGN KEY` pointing at a table is one of its *own* columns pointing
+back at itself (an `employees` table whose `manager_id` references
+`employees.employee_id`), `TRUNCATE` is explicitly allowed — Microsoft
+carves that one case out, since truncating doesn't leave any other
+table's row dangling.
+
+## The fix
+
+```sql
+ALTER TABLE orders DROP CONSTRAINT FK_orders_customers;
+TRUNCATE TABLE customers;
+```
+
+If the constraint needs to come back afterward, recreate it once the
+truncate is done. If dropping and recreating a production constraint
+isn't workable, fall back to `DELETE FROM customers;` instead — slower
+and fully logged, but it doesn't require touching the schema, and
+`DBCC CHECKIDENT` can reseed the identity column afterward if that
+mattered.
+
+## What SQLite does: no TRUNCATE statement exists at all, so DELETE is the only path either way
+
+SQLite has no `TRUNCATE` statement to begin with — see
+[TRUNCATE TABLE not supported](/fix/truncate-table-not-supported) for
+that part. The practical consequence is that SQLite's FK enforcement
+only ever gets exercised through `DELETE`, which checks actual rows, not
+schema shape:
+
+<SqlRunner query={`PRAGMA foreign_keys = ON;
+CREATE TABLE scratch_customers (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE scratch_orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES scratch_customers(id));
+INSERT INTO scratch_customers VALUES (1, 'Ana'), (2, 'Ben');
+DELETE FROM scratch_customers;
+SELECT 'deleted successfully' AS result;`} />
+
+With `scratch_orders` empty, the delete succeeds cleanly — there's no
+equivalent of SQL Server's unconditional, schema-level refusal here,
+because SQLite never had a bulk "ignore the rows, deallocate the table"
+operation to refuse in the first place.
+
+<Related>
+- [TRUNCATE TABLE not supported](/fix/truncate-table-not-supported) — why the statement itself doesn't exist in this sandbox.
+- [DROP TABLE blocked by FOREIGN KEY reference](/fix/drop-table-foreign-key-reference) — the same "declared, not violated" block, for DROP instead of TRUNCATE.
+- [Foreign key constraint fails](/fix/foreign-key-constraint-fails) — the row-level version, triggered by actual data instead of schema shape.
+</Related>

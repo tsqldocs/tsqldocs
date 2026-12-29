@@ -1,0 +1,95 @@
+---
+title: QUOTENAME
+description: Safely wraps an identifier for dynamic SQL — not to be confused with SQLite's own quote(), which does a completely different job on a value instead.
+---
+
+## Syntax
+
+```sql
+QUOTENAME(character_string [, quote_character])
+```
+
+<AnnotatedCode code={`SELECT 'ALTER DATABASE ' + QUOTENAME(name){{1}} + ' SET OFFLINE;'
+FROM sys.databases;`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `name` — a database name read from a system catalog. Wrapping it in
+    `QUOTENAME` guards against a name that itself needs quoting, like
+    `My Database` or `Weird]Name`, before it's pasted into a dynamic
+    SQL string.
+  </Annotation>
+</AnnotationList>
+
+`quote_character` defaults to `[` `]` (SQL Server's own bracket
+delimiter) and can be switched to a single or double quote instead.
+Given an unsupported delimiter, `QUOTENAME` returns `NULL` rather than
+erroring.
+
+## Doesn't exist in SQLite
+
+`QUOTENAME` is T-SQL-only — there's no equivalent name in this
+playground:
+
+<SqlRunner query={`SELECT QUOTENAME('My Database') AS result;`} />
+
+## The job it actually does: protect an identifier, including escaping the delimiter itself
+
+The whole point is handling a name that contains the closing delimiter
+character. `QUOTENAME` doesn't just wrap the string — it doubles any
+occurrence of the closing character it finds inside, the same way a
+literal string escapes an embedded quote:
+
+```sql
+SELECT QUOTENAME('abc[]def');
+-- [abc[]]def]
+```
+
+Without that doubling, a table literally named `abc]def` would close
+the bracket early the moment it was concatenated into dynamic SQL,
+turning the rest of the identifier into loose, unquoted SQL text —
+exactly the kind of bug `QUOTENAME` exists to prevent.
+
+## The gotcha: a name over 128 characters returns NULL, not an error
+
+`QUOTENAME`'s return type is capped at `nvarchar(258)`, so any input
+longer than 128 characters doesn't throw — it silently returns `NULL`.
+Concatenated into a larger dynamic SQL string, a `NULL` doesn't blow up
+the statement the way a thrown error would; it quietly `NULL`s out the
+*entire* string the identifier was concatenated into (string
+concatenation with `+` propagates `NULL`), and the resulting statement
+either does nothing or fails somewhere else entirely unrelated to the
+real cause. Real identifiers are capped well under 128 characters, so
+this mostly bites generated or externally-supplied names — validate
+length before relying on `QUOTENAME` to protect something unusually
+long.
+
+It's also worth being precise about what `QUOTENAME` actually protects:
+it guards an **identifier** against breaking out of its delimiter. It is
+not a general SQL-injection guard for **values** — a filter value still
+needs to go through `sp_executesql`'s parameters, not string
+concatenation, even once every identifier involved is wrapped in
+`QUOTENAME`.
+
+## Not the same job as SQLite's own quote()
+
+SQLite does have a function called `quote` — but it serializes a
+**value** back into a valid SQL literal, not an identifier into a
+bracketed name:
+
+<SqlRunner query={`SELECT quote('O''Brien') AS escaped_value,
+  quote(42) AS numeric_passthrough,
+  quote(NULL) AS null_keyword;`} />
+
+`quote('O''Brien')` doubles the embedded single quote the way a string
+*value* needs escaping — genuinely the same escaping instinct as
+`QUOTENAME`, just applied to the opposite kind of SQL token. `quote(42)`
+passes a number straight through with no quotes at all, and `quote(NULL)`
+returns the bare keyword `NULL` — both correct for reconstructing a
+literal, and both meaningless if what you actually needed was a quoted
+identifier.
+
+<Related>
+- [Dynamic SQL in T-SQL](/blog/dynamic-sql-sp-executesql) — EXEC vs sp_executesql, and where QUOTENAME fits into writing dynamic SQL safely.
+- [Must declare the scalar variable](/fix/must-declare-scalar-variable) — a common dynamic-SQL scoping mistake from the other side of this same topic.
+</Related>
