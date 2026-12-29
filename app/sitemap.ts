@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/cheatsheet`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${siteUrl}/tutorials`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${siteUrl}/dialects`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${siteUrl}/interview-questions`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${siteUrl}/tools/type-precedence`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${siteUrl}/tools/execution-plan-explainer`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${siteUrl}/pricing`, changeFrequency: 'monthly', priority: 0.5 },

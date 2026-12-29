@@ -11,6 +11,7 @@ const columns: { heading: string; links: { label: string; href: string; external
       { label: 'Tutorials', href: '/tutorials' },
       { label: 'Cheat sheet', href: '/cheatsheet' },
       { label: 'Dialect comparison', href: '/dialects' },
+      { label: 'Interview questions', href: '/interview-questions' },
       { label: 'Recipes', href: '/docs/recipes' },
       { label: 'Playground', href: '/docs/playground' },
       { label: 'Query Doctor', href: '/fix' },
