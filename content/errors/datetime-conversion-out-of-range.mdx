@@ -1,0 +1,80 @@
+---
+title: '"conversion of a datetime2 data type to a datetime data type resulted in an out-of-range value" (Msg 242)'
+description: A perfectly valid datetime2 value — just an old one — fails the moment it's cast or implicitly converted to the legacy datetime type, because of a range limit dating back to Sybase in the 1980s.
+date: "2026-12-29"
+engines: ["SQL Server"]
+tags: ["type-coercion", "troubleshooting"]
+---
+
+- **SQL Server:** `Msg 242, Level 16, State 3` —
+  `The conversion of a datetime2 data type to a datetime data type
+  resulted in an out-of-range value.`
+
+```sql
+DECLARE @d DATETIME2 = '0100-01-01';
+SELECT CAST(@d AS DATETIME);
+-- Msg 242 — the value itself is completely valid, just too old
+```
+
+Nothing is wrong with `'0100-01-01'` as a date. It's wrong **only**
+because the target is the legacy `datetime` type, and this hits far more
+often than the example above suggests — an implicit conversion happens
+any time a `datetime2` value flows into a `datetime` column, variable, or
+parameter, with no `CAST` visible anywhere in the failing statement.
+
+## The cause: two different date types, two different floors
+
+| Type | Minimum | Maximum |
+| --- | --- | --- |
+| `datetime2` | `0001-01-01` | `9999-12-31` |
+| `datetime` | `1753-01-01` | `9999-12-31` |
+| `smalldatetime` | `1900-01-01` | `2079-06-06` |
+
+`datetime2` (added in SQL Server 2008) covers essentially the whole
+calendar. The older `datetime` type doesn't — anything before
+**January 1, 1753** overflows it, and the error message names whichever
+legacy type was actually the target, so a `smalldatetime` column
+produces the same error but for a narrower range: anything before 1900
+*or* after June 2079.
+
+1753 isn't an arbitrary round number — it's inherited from Sybase, SQL
+Server's ancestor, whose original date library drew the line at the year
+Great Britain and its colonies adopted the Gregorian calendar. Dates
+before that point were considered unreliable to represent consistently,
+and SQL Server has carried that same floor forward in `datetime` ever
+since.
+
+## The fix: use datetime2, and don't convert down without checking the range first
+
+```sql
+DECLARE @d DATETIME2 = '0100-01-01';
+SELECT @d;  -- fine — stays datetime2, no conversion happens
+```
+
+If a `datetime` column genuinely needs to hold a pre-1753 date (a
+historical records system, a birth date field with no realistic lower
+bound), the actual fix is changing that column to `datetime2` rather
+than finding a workaround for the cast. If the column has to stay
+`datetime` for compatibility reasons, validate the incoming value's year
+before the conversion ever runs, so a bad row produces an application
+error instead of an unhandled Msg 242 mid-batch.
+
+## What SQLite does instead: no range check exists at all
+
+SQLite stores dates as plain text (or, optionally, a Julian day number)
+with no fixed-width date type to overflow in the first place — there's
+no 1753 floor, no 9999 ceiling, nothing to convert *down* into:
+
+<SqlRunner query={`SELECT date('0100-01-01') AS year_100,
+  date('2200-06-15') AS year_2200,
+  julianday('0100-01-01') AS julian_day_number;`} />
+
+Both dates compute cleanly, including the Julian day number for a date
+nearly two thousand years before `datetime`'s floor. SQL Server's limit
+isn't a universal property of representing dates — it's a specific,
+historical artifact of one particular legacy type.
+
+<Related>
+- [Date conversion — ambiguous format](/fix/date-conversion-ambiguous-format) — a different date pitfall: the string parsed fine, just as the wrong date.
+- [CAST/CONVERT](/docs/functions/cast-convert) — the general conversion forms this range check applies to.
+</Related>

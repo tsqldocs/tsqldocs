@@ -1,0 +1,92 @@
+---
+title: STRING_SPLIT
+description: Splits a delimited string into a one-column table — but doesn't guarantee row order unless you ask for it explicitly, and that ask only works on newer versions.
+---
+
+## Syntax
+
+```sql
+STRING_SPLIT(string, separator [, enable_ordinal])
+```
+
+<AnnotatedCode code={`SELECT value
+FROM STRING_SPLIT('red,green,blue'{{1}}, ','{{2}})`} />
+
+<AnnotationList>
+  <Annotation n={1}>
+    `string` — the delimited text to split. The result is a table, so
+    `STRING_SPLIT` goes in a `FROM` clause, not a regular `SELECT` list.
+  </Annotation>
+  <Annotation n={2}>
+    `separator` — a single character. There's no multi-character
+    delimiter support.
+  </Annotation>
+</AnnotationList>
+
+The output is a table with one column, `value`, one row per piece —
+there's no original-string column, and no index column by default.
+
+## The gotcha: row order isn't guaranteed
+
+`STRING_SPLIT` returns the pieces in the order they appeared in the
+source string almost all of the time in practice — but Microsoft's own
+documentation is explicit that this isn't a guarantee. A table-valued
+function has no inherent order; without something to sort by, the
+engine is free to return rows in whatever order its internal plan
+happens to produce.
+
+The fix is the optional third argument, **`enable_ordinal`** — added in
+**SQL Server 2022** (and earlier on Azure SQL Database). Set it to `1`
+and the output gains an `ordinal` column recording each piece's original
+1-based position, which you then explicitly `ORDER BY`:
+
+```sql
+SELECT value, ordinal
+FROM STRING_SPLIT('red,green,blue', ',', 1)
+ORDER BY ordinal;
+```
+
+On SQL Server versions before 2022 (or compatibility levels that don't
+support it), that third argument doesn't exist at all — there's no way
+to recover guaranteed order from `STRING_SPLIT` itself, only to sort by
+something else you add yourself (an `IDENTITY` column after inserting
+the results into a temp table, for instance).
+
+## No SQLite equivalent — build the split with a recursive CTE
+
+SQLite has no table-valued splitting function at all. The standard
+hand-rolled replacement is a recursive CTE that peels one delimited
+piece off the front of the string per recursion step:
+
+<SqlRunner query={`WITH RECURSIVE split(value, rest) AS (
+  SELECT NULL, 'red,green,blue' || ','
+  UNION ALL
+  SELECT
+    substr(rest, 1, instr(rest, ',') - 1),
+    substr(rest, instr(rest, ',') + 1)
+  FROM split
+  WHERE rest != ''
+)
+SELECT value FROM split WHERE value IS NOT NULL;`} />
+
+Appending a trailing delimiter (`'red,green,blue' || ','`) before the
+recursion starts means every real piece — including the last one — gets
+peeled off the same way, instead of special-casing the final segment
+with no delimiter after it. Unlike `STRING_SPLIT`, this version's row
+order actually is guaranteed — each row is produced strictly after the
+one before it, so no `ordinal` column is needed to sort it back out.
+
+## Reach for a junction table before you reach for this at all
+
+The most common real use of `STRING_SPLIT` is turning a
+comma-separated parameter (`'1,5,12,34'` from an application) into rows
+usable in a `WHERE ... IN` or a join — genuinely useful there. It's a
+much weaker choice for data that's going to be queried or filtered
+repeatedly; a delimited column that needs splitting on every read is
+usually a sign the data should have been normalized into its own table
+in the first place.
+
+<Related>
+- [String functions](/docs/functions/strings) — concatenation, trimming, and the other common text operations.
+- [CHARINDEX](/docs/functions/charindex) — the position-finding function the hand-rolled split above leans on.
+</Related>
