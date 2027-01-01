@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     'Guided learning paths through the SQL reference — fundamentals, window functions, writing data, troubleshooting, and performance, in the order worth learning them.',
 };
 
-type Step = { title: string; text: string; href: string; kind?: 'guide' };
+type Step = { title: string; text: string; href: string; kind?: 'guide' | 'practice' };
 
 type Track = {
   title: string;
@@ -24,13 +24,21 @@ const tracks: Track[] = [
     steps: [
       { title: 'NULL handling', text: 'The three-valued logic that shapes everything downstream.', href: '/docs/core/nulls' },
       { title: 'WHERE', text: 'Filtering rows before anything else happens.', href: '/docs/core/where' },
+      { title: 'Practice: filter rows', text: 'Write a WHERE clause that returns only US customers, against a real seeded database.', href: '/docs/exercises/select-where', kind: 'practice' },
       { title: 'DISTINCT', text: 'Removing duplicates — and why it applies to the whole row.', href: '/docs/core/distinct' },
       { title: 'ORDER BY', text: 'Making result order deterministic and intentional.', href: '/docs/core/order-by' },
       { title: 'GROUP BY', text: 'Collapsing rows into groups.', href: '/docs/core/group-by' },
+      { title: 'Practice: aggregate per group', text: 'Count and sum orders per customer with GROUP BY.', href: '/docs/exercises/aggregates-group-by', kind: 'practice' },
       { title: 'HAVING', text: 'Filtering groups, after they’re formed.', href: '/docs/core/having' },
+      { title: 'Practice: HAVING', text: 'Filter grouped rows by a condition on the aggregate itself.', href: '/docs/exercises/having', kind: 'practice' },
       { title: 'CASE', text: 'Branching logic inside a query.', href: '/docs/core/case' },
       { title: 'INNER JOIN', text: 'Combining rows that match in both tables.', href: '/docs/joins/inner-join' },
+      { title: 'Practice: INNER JOIN', text: 'Join customers to their orders and return both sides together.', href: '/docs/exercises/inner-join', kind: 'practice' },
       { title: 'LEFT JOIN', text: 'Keeping every row from one side, matched or not.', href: '/docs/joins/left-join' },
+      { title: 'Practice: LEFT JOIN anti-join', text: 'Find customers with zero orders using a LEFT JOIN and an IS NULL check.', href: '/docs/exercises/left-join-nulls', kind: 'practice' },
+      { title: 'Practice: self join', text: 'Join a table to itself to compare rows within the same department.', href: '/docs/exercises/self-join', kind: 'practice' },
+      { title: 'CTE (WITH)', text: 'Name a subquery so a query reads top to bottom instead of inside out.', href: '/docs/core/cte' },
+      { title: 'Practice: CTE', text: 'Rewrite a derived-table calculation as a WITH clause.', href: '/docs/exercises/cte', kind: 'practice' },
     ],
   },
   {
@@ -40,10 +48,26 @@ const tracks: Track[] = [
     steps: [
       { title: 'The complete guide to window functions', text: 'Start with the narrative — OVER(), PARTITION BY, and how ranking, running totals, and frames all fit together.', href: '/blog/sql-window-functions-guide', kind: 'guide' },
       { title: 'ROW_NUMBER', text: 'One row per group, no duplicates — the base for top-N-per-group.', href: '/docs/functions/row_number' },
+      { title: 'Practice: ROW_NUMBER per group', text: 'Rank employees by salary within each department using ROW_NUMBER().', href: '/docs/exercises/window-row-number', kind: 'practice' },
       { title: 'RANK / DENSE_RANK', text: 'Ranking with ties — two different tie-breaking rules.', href: '/docs/functions/rank' },
       { title: 'Running total', text: 'A windowed SUM that keeps row-level detail.', href: '/docs/windows/running-total' },
+      { title: 'Practice: running total', text: 'Accumulate a window aggregate over ordered rows without collapsing them.', href: '/docs/exercises/running-total', kind: 'practice' },
       { title: 'LAG / LEAD', text: 'Comparing a row to the one before or after it, no self-join.', href: '/docs/windows/lag-lead' },
       { title: 'Window frames', text: 'Controlling exactly which rows a window aggregate sees.', href: '/docs/windows/frames' },
+      { title: 'Top N per group', text: "The capstone pattern: ROW_NUMBER plus a filter, to get each group's top rows instead of just one.", href: '/docs/recipes/top-n-per-group' },
+      { title: 'Practice: top N per group', text: "Find each customer's single largest order using ROW_NUMBER() and a filter.", href: '/docs/exercises/top-n-per-group', kind: 'practice' },
+    ],
+  },
+  {
+    title: 'Real-world recipes',
+    blurb:
+      'Patterns that come up constantly in real work — each a complete, runnable query. No grading here, just the pattern to copy and adapt.',
+    steps: [
+      { title: 'Deduplicate rows', text: 'Keep exactly one row per key when a table has accidental duplicates.', href: '/docs/recipes/deduplicate' },
+      { title: 'Rows missing in another table', text: 'The anti-join — customers with no orders, products never sold.', href: '/docs/recipes/rows-missing-in-another-table' },
+      { title: 'Pivot without PIVOT', text: 'Turn row values into columns with conditional aggregation.', href: '/docs/recipes/pivot' },
+      { title: 'Gaps and islands', text: 'Find unbroken runs of consecutive values, and the holes between them.', href: '/docs/recipes/gaps-and-islands' },
+      { title: 'Running totals & moving averages', text: 'Cumulative sums, rolling windows, and month-over-month change from one window frame.', href: '/docs/recipes/running-totals' },
     ],
   },
   {
@@ -64,6 +88,7 @@ const tracks: Track[] = [
       { title: 'Why your query returns the wrong number of rows', text: 'A join multiplying rows, or a WHERE silently undoing a LEFT JOIN.', href: '/blog/wrong-number-of-rows', kind: 'guide' },
       { title: 'NULL in SQL: the complete guide', text: 'Why a query that looks right returns nothing, or a comparison you expected to fail just vanished.', href: '/blog/null-in-sql-guide', kind: 'guide' },
       { title: 'EXISTS and IN', text: 'The NOT IN + NULL trap that returns zero rows with no error.', href: '/docs/core/exists-in' },
+      { title: 'Practice: EXISTS', text: 'Test for the presence of at least one matching row with a correlated EXISTS subquery.', href: '/docs/exercises/exists', kind: 'practice' },
       { title: 'Type coercion', text: 'Why a comparison or sort gives a different answer than expected.', href: '/docs/core/type-coercion' },
       { title: 'The order SQL actually runs in', text: 'Why WHERE can’t see a SELECT alias, and other order-of-execution errors.', href: '/blog/sql-execution-order', kind: 'guide' },
       { title: 'Query Doctor', text: 'Paste the broken query and its error — get the root cause and a fix.', href: '/fix' },
@@ -124,6 +149,11 @@ export default function TutorialsPage() {
                             Guide
                           </span>
                         )}
+                        {step.kind === 'practice' && (
+                          <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                            Practice
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-sm text-fd-muted-foreground">{step.text}</p>
                     </div>
@@ -144,6 +174,15 @@ export default function TutorialsPage() {
         or{' '}
         <Link href="/docs" className="font-medium text-fd-primary hover:underline">
           browse the full reference
+        </Link>
+        . Want every practice exercise in one place, or to test what you know against real
+        interview questions?{' '}
+        <Link href="/docs/exercises" className="font-medium text-fd-primary hover:underline">
+          See all exercises
+        </Link>{' '}
+        or{' '}
+        <Link href="/interview-questions" className="font-medium text-fd-primary hover:underline">
+          browse interview questions
         </Link>
         .
       </p>
